@@ -120,6 +120,10 @@ textarea.bk{width:100%;min-height:110px;border:1px solid var(--line);background:
 .filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .empty{color:var(--mute);padding:10px 0}
 .warnp{border-left:6px solid var(--warn)}
+.coachbar{position:sticky;top:0;z-index:30;background:#c2410c;color:#fff;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:8px max(4vw,12px);font-size:15px}
+.coachbar button{border:0;background:#fff;color:#7c2d12;border-radius:8px;padding:8px 12px;min-height:40px;font-weight:700}
+.clist{list-style:none;padding:0;margin:8px 0}.clist li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+
 @media(max-width:600px){h1{font-size:26px}.grid2{grid-template-columns:minmax(0,1fr)}.tiles,.prs{grid-template-columns:repeat(2,minmax(0,1fr))}.ed .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 .updbar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:100;display:flex;align-items:center;gap:12px;background:#15171b;color:#fff;border-radius:12px;padding:8px 8px 8px 14px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:15px;max-width:calc(100vw - 20px)}
@@ -247,7 +251,7 @@ function backupAgo(){if(!S.lastBackup)return 'never';const d=Math.floor((Date.no
 function warnBox(){return inAppBrowser?`<section class="panel warnp"><b>Open this in Safari or Chrome</b><p class="small" style="margin:4px 0 0">You’ve opened the app inside another app’s browser, which can wipe your workouts when you close it. Tap the ⋯ or share menu, choose “Open in browser”, then add it to your home screen.</p></section>`:''}
 function backupBox(compact){return `<section class="panel warnp"><b>Back up your workouts</b><p class="small" style="margin:4px 0 8px">They’re only saved in this browser on this phone. Last backup: ${backupAgo()}. A backup file brings everything back if your browser data is ever cleared or you switch phones.</p>
    <button class="btn dark" data-a="backup">Download backup</button>${compact?'':' <button class="btn" data-a="backuptxt">Copy as text instead</button>'}</section>`}
-function saveNow(){if(typeof gTrack==='function')try{gTrack()}catch(e){}try{localStorage.setItem(LS,JSON.stringify({settings:S.settings,routine:S.routine,sessions:S.sessions,active:S.active,tab:S.tab,lastBackup:S.lastBackup||0,ct:S.ct||{}}));canSave=true}catch(e){canSave=false;if(!warned){warned=true;toast('This browser isn’t saving (private mode or storage full). Download a backup in More.')}}}
+function saveNow(){if(typeof gTrack==='function')try{gTrack()}catch(e){}if(typeof G!=='undefined'&&G.view)return;try{localStorage.setItem(LS,JSON.stringify({settings:S.settings,routine:S.routine,sessions:S.sessions,active:S.active,tab:S.tab,lastBackup:S.lastBackup||0,ct:S.ct||{}}));canSave=true}catch(e){canSave=false;if(!warned){warned=true;toast('This browser isn’t saving (private mode or storage full). Download a backup in More.')}}}
 function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,250)}
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2200)}
 const U=()=>S.settings.unit==='lb'?'lb':'kg';
@@ -366,7 +370,7 @@ function header(){
 /* ---------- setup ---------- */
 function renderSetup(){
   $('#tabs').hidden=true;
-  $('#main').innerHTML=warnBox()+acctBox(true)+`<section class="panel"><h2>Let’s build your routine</h2><p class="mute">Answer four quick questions and you’ll get a starter routine you can change any time.</p>
+  $('#main').innerHTML=warnBox()+acctBox(true)+`<section class="panel"><h2>${typeof G!=='undefined'&&G.view?'Build '+esc(G.view.label)+'’s routine':'Let’s build your routine'}</h2><p class="mute">Answer four quick questions and you’ll get a starter routine you can change any time.</p>
    <label class="f">Routine name<input id="wn" value="My Routine"></label>
    <div class="f">Main goal</div><div class="opts" data-group="goal">
     <button class="chip" data-v="muscle" aria-pressed="true">Build muscle</button><button class="chip" data-v="strength" aria-pressed="false">Get stronger</button><button class="chip" data-v="general" aria-pressed="false">General fitness</button></div>
@@ -603,7 +607,7 @@ function renderMore(){
    <textarea class="bk" id="paste" placeholder="Paste a backup or a shared routine here" style="margin-top:10px"></textarea><button class="btn" data-a="loadpaste">Load what’s pasted</button></section>
   ${updBox()}
   <section class="panel"><h2>Start over</h2><p class="small mute">Build a new starter routine (keeps your history), or delete everything.</p>
-   <div class="row"><button class="btn" data-a="newroutine">New starter routine</button><button class="btn danger" data-a="wipe">Delete everything</button></div></section>`;
+   <div class="row"><button class="btn" data-a="newroutine">New starter routine</button>${typeof G!=='undefined'&&G.view?'':'<button class="btn danger" data-a="wipe">Delete everything</button>'}</div></section>`;
 }
 
 /* ---------- import / export ---------- */
@@ -628,10 +632,11 @@ function loadData(txt,btn){
 /* ---------- render ---------- */
 function render(){
   header();
-  if(!S.routine){renderSetup();return}
+  if(!S.routine){renderSetup();if(typeof gBar==='function')gBar();return}
   $('#tabs').hidden=false;for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-current',b.dataset.tab===S.tab);
   ({workout:renderWorkout,routine:renderRoutine,progress:renderProgress,more:renderMore}[S.tab]||renderWorkout)();
   if(typeof G!=='undefined'&&G.ask&&S.tab!=='more')$('#main').insertAdjacentHTML('afterbegin',acctBox());
+  if(typeof gBar==='function')gBar();
 }
 let armed=null;const arm=(key,btn,txt)=>{if(armed!==key){armed=key;if(btn)btn.textContent=txt;return false}armed=null;return true};
 document.addEventListener('click',ev=>{
@@ -702,7 +707,7 @@ if(S.routine)askPersist();
 /* ---------- accounts and sync across devices (Firebase, same accounts as the program template) ---------- */
 const FB_CONFIG={apiKey:"AIzaSyCdSN2H6wxnjMwSKAz5V6UNC7uMs3TwZoo",authDomain:"training-apps-e11e3.firebaseapp.com",projectId:"training-apps-e11e3",storageBucket:"training-apps-e11e3.firebasestorage.app",messagingSenderId:"900470236186",appId:"1:900470236186:web:40eec9b5b1413adce9dda3"};
 const FBV='10.12.2',SYNCK='gym-sync-uid',COL='gym';
-const G={on:false,st:'off',err:'',user:null,F:null,A:null,fs:null,auth:null,unsub:null,ask:null,msg:'',lastJ:{},needRender:false};
+const G={view:null,stash:null,prof:{},clients:null,on:false,st:'off',err:'',user:null,F:null,A:null,fs:null,auth:null,unsub:null,ask:null,msg:'',lastJ:{},needRender:false};
 const gLs=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 const gPossible=()=>!!FB_CONFIG&&typeof location!=='undefined'&&/^https?:$/.test(location.protocol)&&!window.claude;
 const monthKey=ms=>{const d=new Date(ms||0);return 's-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -720,21 +725,22 @@ function gApply(k,d){let o;try{o=JSON.parse(d.j)}catch(e){return}
   S.ct[k]=d.t||0}
 function gRemoveMonth(k){S.sessions=S.sessions.filter(s=>monthKey(s.start)!==k)}
 let gPend=0;
-function gPush(keys){if(!G.user||G.st!=='ready'||G.ask)return;const{doc,setDoc,deleteDoc}=G.F,u=G.user.uid,cur=G.lastJ;
+function gPush(keys){if(!G.user||G.st!=='ready'||G.ask)return;const{doc,setDoc,deleteDoc}=G.F,u=gU(),cur=G.lastJ;
   for(const k of keys){const ref=doc(G.fs,'users',u,COL,k),j=cur[k];
     if(j&&j.length>950000){toast('Too much in one month to sync. It’s saved on this phone; download a backup.');continue}
     gPend++;(j!=null?setDoc(ref,{t:S.ct[k]||Date.now(),j}):deleteDoc(ref)).then(()=>{gPend--},e=>{gPend--;if(e&&e.code==='permission-denied')toast('Your account didn’t allow that save. Has the database rule been updated?')})}}
-function gStore(){try{localStorage.setItem(LS,JSON.stringify({settings:S.settings,routine:S.routine,sessions:S.sessions,active:S.active,tab:S.tab,lastBackup:S.lastBackup||0,ct:S.ct}))}catch(e){}}
+const gU=()=>G.view?G.view.uid:G.user.uid;
+function gStore(){if(G.view)return;try{localStorage.setItem(LS,JSON.stringify({settings:S.settings,routine:S.routine,sessions:S.sessions,active:S.active,tab:S.tab,lastBackup:S.lastBackup||0,ct:S.ct}))}catch(e){}}
 function gSoft(){const a=document.activeElement;if(a&&a.closest&&a.closest('#main')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){G.needRender=true;return}S.ui={summary:S.ui.summary};render()}
 document.addEventListener('focusout',()=>{if(G.needRender){G.needRender=false;setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('#main')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))G.needRender=true;else render()},50)}});
 function gListen(){if(G.unsub)G.unsub();const{collection,onSnapshot}=G.F;
-  G.unsub=onSnapshot(collection(G.fs,'users',G.user.uid,COL),snap=>{let ch=false;
+  G.unsub=onSnapshot(collection(G.fs,'users',gU(),COL),snap=>{let ch=false;
     snap.docChanges().forEach(c=>{const k=c.doc.id;if(c.doc.metadata.hasPendingWrites)return;
       if(c.type==='removed'){if(/^s-/.test(k)&&G.lastJ[k]!=null){gRemoveMonth(k);S.ct[k]=Date.now();ch=true}return}
       const d=c.doc.data();if((d.t||0)>(S.ct[k]||0)){gApply(k,d);ch=true}});
     if(ch){G.lastJ=gParts();gStore();gSoft()}},()=>{});
 }
-async function gRemote(){const{collection,getDocs}=G.F;const snap=await getDocs(collection(G.fs,'users',G.user.uid,COL));const r={};snap.forEach(d=>r[d.id]=d.data());return r}
+async function gRemote(uid){const{collection,getDocs}=G.F;const snap=await getDocs(collection(G.fs,'users',uid||gU(),COL));const r={};snap.forEach(d=>r[d.id]=d.data());return r}
 function gMerge(remote){const cur=gParts(),up=[];
   for(const k of new Set([...Object.keys(remote),...Object.keys(cur),...Object.keys(S.ct)])){const rt=remote[k]?(remote[k].t||0):0,lt=S.ct[k]||0;
     if(remote[k]&&rt>lt)gApply(k,remote[k]);
@@ -744,13 +750,14 @@ function gUploadAll(remote){const now=Date.now(),cur=gParts();for(const k of Obj
   const ks=new Set([...Object.keys(cur),...Object.keys(remote||{}).filter(k=>/^s-/.test(k))]);for(const k of ks)if(cur[k]==null)S.ct[k]=now;
   G.lastJ=cur;gStore();gPush([...ks])}
 async function gStart(){G.st='starting';render();
+  try{const{doc,getDoc}=G.F;const p=await getDoc(doc(G.fs,'users',G.user.uid));G.prof=p.exists()?p.data():{}}catch(e){G.prof={}}
   let remote;try{remote=await gRemote()}catch(e){G.st='ready';toast('Couldn’t reach your account. Using this phone’s copy for now');render();return}
   G.st='ready';const linked=gLs(SYNCK)===G.user.uid,hasLocal=!!S.routine||S.sessions.length>0,hasRemote=Object.keys(remote).some(k=>k!=='settings'&&remote[k].j!=='null');
   if(!hasRemote){if(hasLocal)gUploadAll(remote)}
   else if(!hasLocal||linked||(remote.routine&&remote.routine.j===gParts().routine))gMerge(remote);
   else G.ask=remote;
   if(!G.ask){gLs(SYNCK,G.user.uid);gListen()}
-  const{doc,setDoc}=G.F;setDoc(doc(G.fs,'users',G.user.uid),{email:(G.user.email||'').toLowerCase(),t:Date.now()},{merge:true}).catch(()=>{});
+  const{doc,setDoc}=G.F;setDoc(doc(G.fs,'users',G.user.uid),{email:(G.user.email||'').toLowerCase(),gym:S.routine&&S.routine.name||'',t:Date.now()},{merge:true}).catch(()=>{});
   render()}
 function gChoose(useRemote){const remote=G.ask;G.ask=null;if(!remote)return;
   if(useRemote){S.routine=null;S.sessions=[];S.active=null;S.ct={};for(const k of Object.keys(remote))gApply(k,remote[k]);G.lastJ=gParts();gStore();S.tab='workout';S.ui={}}
@@ -761,10 +768,30 @@ async function gBoot(){if(!gPossible())return;G.on=true;G.st='loading';
     const a=app.initializeApp(FB_CONFIG);G.A=auth;G.F=fs;G.auth=auth.getAuth(a);G.fs=fs.getFirestore(a)}
   catch(e){G.st='error';G.err='Couldn’t load sign-in. Check your internet connection and reopen the app.';render();return}
   G.st='out';render();
-  G.A.onAuthStateChanged(G.auth,user=>{if(user&&G.user&&user.uid===G.user.uid)return;if(G.unsub){G.unsub();G.unsub=null}
+  G.A.onAuthStateChanged(G.auth,user=>{if(user&&G.user&&user.uid===G.user.uid)return;if(G.view)gExit(true);if(G.unsub){G.unsub();G.unsub=null}G.clients=null;
     G.user=user||null;G.ask=null;if(user)gStart();else{G.st='out';render()}})}
 const gAuthMsg=e=>({'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with that email. Tap Create account.','auth/email-already-in-use':'That email already has an account. Tap Sign in.','auth/weak-password':'Use a password with at least 6 characters.','auth/invalid-email':'That email doesn’t look right.','auth/missing-password':'Type a password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection.'}[e&&e.code]||'Something went wrong. Try again.');
+
+/* coaching */
+const gEmail=()=>(G.user&&G.user.email||'').trim().toLowerCase();
+async function gOpen(uid,label){if(!G.user)return;saveNow();
+  G.stash=JSON.stringify({settings:S.settings,routine:S.routine,sessions:S.sessions,active:S.active,ct:S.ct,tab:S.tab,lastJ:G.lastJ});
+  G.view={uid,label};if(G.unsub){G.unsub();G.unsub=null}stopRest();
+  try{const r=await gRemote(uid);S.routine=null;S.sessions=[];S.active=null;S.ct={};for(const k of Object.keys(r))gApply(k,r[k]);G.lastJ=gParts();
+    S.tab='workout';S.ui={};gListen();render();scrollTo(0,0);toast('Coaching '+label)}
+  catch(e){gExit(true);render();toast(e&&e.code==='permission-denied'?'That client hasn’t added you as their coach, or your email isn’t verified.':'Couldn’t open that client')}}
+function gExit(quiet){if(!G.view)return;saveNow();if(G.unsub){G.unsub();G.unsub=null}stopRest();
+  const o=JSON.parse(G.stash||'{}');G.view=null;G.stash=null;
+  if(o.routine!==undefined){S.settings=o.settings||S.settings;S.routine=o.routine;S.sessions=o.sessions||[];S.active=o.active||null;S.ct=o.ct||{};S.tab=o.tab||'more';G.lastJ=o.lastJ||gParts()}
+  S.ui={};if(!quiet){if(G.user)gListen();render();toast('Back to your workouts')}}
+async function gClients(){const{collection,query,where,getDocs}=G.F;const snap=await getDocs(query(collection(G.fs,'users'),where('coachEmail','==',gEmail())));
+  const out=[];snap.forEach(d=>{if(d.id!==G.user.uid)out.push({uid:d.id,...d.data()})});out.sort((a,b)=>String(a.name||a.email).localeCompare(String(b.name||b.email)));return out}
+function gBar(){let b=document.getElementById('coachbar');if(!G.view){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='coachbar';b.className='coachbar';const h=document.querySelector('header.top');h.parentNode.insertBefore(b,h.nextSibling)}
+  b.innerHTML=`<span>Coaching <b>${esc(G.view.label)}</b> · your changes save to their workouts</span><button type="button" data-ga="exit">Back to mine</button>`}
+document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='gname'&&G.user){G.prof.name=t.value.trim();const{doc,setDoc}=G.F;setDoc(doc(G.fs,'users',G.user.uid),{name:G.prof.name,email:gEmail(),t:Date.now()},{merge:true}).then(()=>toast('Name saved'),()=>toast('Couldn’t save your name'))}});
 function acctBox(setup){if(!G.on)return'';
+  if(G.view)return `<section class="panel"><h2>Coaching ${esc(G.view.label)}</h2><p class="small mute">You’re looking at your client’s routine and history. Edits save straight to them, and they’ll see them next time they open the app.</p><button class="btn dark" data-ga="exit">Back to my workouts</button></section>`;
   const msg=`<p class="small gmsg" role="status" style="margin:8px 0 0">${esc(G.msg||'')}</p>`;
   if(G.st==='loading'||G.st==='starting')return `<section class="panel"><h2>Account</h2><p class="small mute">Connecting…</p></section>`;
   if(G.st==='error')return `<section class="panel"><h2>Account</h2><p class="small mute">${esc(G.err)}</p></section>`;
@@ -775,8 +802,16 @@ function acctBox(setup){if(!G.on)return'';
     <form onsubmit="return false" style="max-width:420px"><label class="f">Email<input type="email" id="gem" autocomplete="username" inputmode="email" autocapitalize="off"></label>
     <label class="f">Password<input type="password" id="gpw" autocomplete="current-password"></label>
     <div class="row" style="margin-top:12px"><button class="btn dark" type="button" data-ga="signin">Sign in</button><button class="btn" type="button" data-ga="signup">Create account</button><button class="btn" type="button" data-ga="forgot">Forgot password?</button></div></form>${msg}</section>`;
+  const ver=G.user.emailVerified;
   return `<section class="panel"><h2>Your account</h2><p class="small">Signed in as <b>${esc(G.user.email)}</b>. Your routine and history sync to every device you sign in on.</p>
-    <div class="row"><button class="btn" data-ga="signout">Sign out</button></div>${msg}</section>`}
+    <label class="f">Your name (shown to your coach)<input id="gname" value="${esc(G.prof.name||'')}" autocomplete="name"></label>
+    <div class="row" style="margin-top:12px"><button class="btn" data-ga="signout">Sign out</button></div>${msg}
+    ${ver?'':`<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><p class="small mute"><b>Verify your email</b> if you want to coach other people. Open the link in the email from Firebase, then tap “I’ve verified”.</p><div class="row"><button class="btn" data-ga="sendverify">Send verification email</button><button class="btn" data-ga="checkverify">I’ve verified</button></div></div>`}</section>
+   <section class="panel"><h2>My coach</h2><p class="small mute">Type your coach’s email to let them see and edit your routine and history. Leave it empty to remove access.</p>
+    <label class="f">Coach’s email<input type="email" id="gcoach" value="${esc(G.prof.coachEmail||'')}" inputmode="email" autocapitalize="off"></label>
+    <div class="row" style="margin-top:12px"><button class="btn" data-ga="savecoach">Save coach</button></div>${G.prof.coachEmail?`<p class="small mute">${esc(G.prof.coachEmail)} can see and edit your workouts.</p>`:''}</section>
+   <section class="panel"><h2>My clients</h2><p class="small mute">People who typed your email (${esc(gEmail())}) as their coach. Open one to see their workouts and edit their routine.</p>
+    ${!ver?'<p class="small mute">Verify your email first (above).</p>':G.clients==null?'<button class="btn" data-ga="clients">Show my clients</button>':!G.clients.length?'<p class="small mute">No clients yet. Ask them to type your email under My coach.</p><button class="btn" data-ga="clients">Refresh</button>':`<ul class="clist">${G.clients.map(c=>`<li><div><b>${esc(c.name||c.email)}</b><br><span class="small mute">${esc(c.name?c.email:'')}${c.gym?(c.name?' · ':'')+esc(c.gym):''}</span></div><button class="btn dark" data-ga="open" data-uid="${esc(c.uid)}" data-label="${esc(c.name||c.email)}">Open</button></li>`).join('')}</ul><button class="btn" data-ga="clients">Refresh</button>`}</section>`}
 function gMsg(t){G.msg=t;document.querySelectorAll('.gmsg').forEach(e=>e.textContent=t)}
 document.addEventListener('click',async ev=>{const t=ev.target.closest&&ev.target.closest('[data-ga]');if(!t||!G.on)return;ev.preventDefault();
   const a=t.dataset.ga,A=G.A,em=()=>($('#gem')||{}).value?.trim()||'',pw=()=>($('#gpw')||{}).value||'';
@@ -787,12 +822,19 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest&&ev.targe
     if(a==='signout'){saveNow();await A.signOut(G.auth);toast('Signed out. Your workouts stay on this device.');return}
     if(a==='useremote'){gChoose(true);return}
     if(a==='uselocal'){gChoose(false);return}
-  }catch(err){gMsg(/^auth\//.test(err&&err.code||'')?gAuthMsg(err):'Couldn’t reach the server. Check your connection.')}
+    if(a==='sendverify'){await A.sendEmailVerification(G.user);gMsg('Verification email sent to '+G.user.email+'. Check your inbox (and spam).');return}
+    if(a==='checkverify'){await G.user.reload();await G.user.getIdToken(true);G.user=G.auth.currentUser;if(G.user.emailVerified){G.msg='';toast('Email verified');render()}else gMsg('Not verified yet. Open the link in the email first.');return}
+    if(a==='savecoach'){const v=($('#gcoach').value||'').trim().toLowerCase();if(v&&!/^\S+@\S+\.\S+$/.test(v)){toast('That email doesn’t look right');return}if(v&&v===gEmail()){toast('That’s your own email');return}
+      const{doc,setDoc,deleteField}=G.F;await setDoc(doc(G.fs,'users',G.user.uid),{email:gEmail(),coachEmail:v||deleteField(),t:Date.now()},{merge:true});G.prof.coachEmail=v;render();toast(v?'Coach saved':'Coach removed');return}
+    if(a==='clients'){t.textContent='Loading…';G.clients=await gClients();render();return}
+    if(a==='open'){await gOpen(t.dataset.uid,t.dataset.label);return}
+    if(a==='exit'){gExit();return}
+  }catch(err){gMsg(/^auth\//.test(err&&err.code||'')?gAuthMsg(err):err&&err.code==='permission-denied'?'Not allowed. Is your email verified, and are the database rules up to date?':'Couldn’t reach the server. Check your connection.');if(a==='clients')render()}
 });
 
 render();gBoot();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-05c';
+var APP_VERSION='2026-12-05d';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
