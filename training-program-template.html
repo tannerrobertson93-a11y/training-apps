@@ -249,11 +249,7 @@ function pct(rpe,reps){
 }
 function liftOf(n){n=String(n).toLowerCase();if(/squat/.test(n))return'squat';if(/bench|larsen/.test(n))return'bench';if(/deadlift|rdl/.test(n))return'deadlift';return null}
 const barbell=n=>liftOf(n)&&!/ssb|hatfield|belt|bulgarian|split|db |dumbbell|leg press|machine/i.test(n);
-function plates(w){
-  const lb=unit()==='lb',base=lb?45:25;if(!(w>base))return'';let s=(w-base)/2;const out=[];
-  for(const p of lb?[45,35,25,10,5,2.5]:[25,20,15,10,5,2.5,1.25,0.5]){while(s>=p-1e-9){out.push(p);s-=p}}
-  return s>0.01?'':out.join(' · ')+' /side';
-}
+function plates(w){return wuPlates(w)}
 
 /* ---------- warm-up planner ---------- */
 const wuS=()=>{if(!U.wu)U.wu={style:'normal',bar:'',collars:null};if(!U.wu.fixed)U.wu.fixed={};return U.wu};
@@ -292,6 +288,10 @@ function wuHTML(target,reps,lift,key){
   const last=sets[sets.length-1],top=`<div class="wur top"><span class="n">★</span><span class="w"><b>${fmt(target)} ${unit()}</b> × ${esc(reps||'')}<small>Top set${wuPlates(target)&&wuPlates(target)!=='empty bar'?' · '+wuPlates(target):''}</small></span><span class="j">+${fmt(target-last.w)}</span></div>`;
   return `<div class="wul">${rows}${top}</div><p class="vtip">Rest about a minute between the early sets and 2–3 minutes before the last one and your top set. Tap a set to tick it off.</p>`;
 }
+function loadBox(){const st=wuS(),lb=unit()==='lb',{bar}=wuBase(),col=st.collars==null?!lb:st.collars;
+  return `<section class="panel"><h3>Loading the bar</h3><p class="vtip" style="margin:4px 0 8px">Used for the plates per side shown on your exercises and warm-ups.</p>
+   <div class="row"><label class="bdr">Bar <select data-wub>${(lb?[45,35,25]:[20,15,10]).map(b=>`<option value="${b}" ${bar===b?'selected':''}>${b} ${unit()}</option>`).join('')}</select></label>
+   <label class="cpchk" style="margin:0"><input type="checkbox" data-wuc ${col?'checked':''}> I use collars (${lb?'5 lb':'2.5 kg'} each)</label></div></section>`}
 function wuSettings(){const st=wuS(),lb=unit()==='lb',{bar}=wuBase(),col=st.collars==null?!lb:st.collars;
   return `<div class="wus"><div class="chips">${[['quick','Quick'],['normal','Normal'],['thorough','Thorough']].map(([k,n])=>`<button data-wus="${k}" aria-pressed="${st.style===k}">${n}</button>`).join('')}</div>
    <div class="row" style="margin-top:6px"><label class="bdr">Bar <select data-wub>${(lb?[45,35,25]:[20,15,10]).map(b=>`<option value="${b}" ${bar===b?'selected':''}>${b} ${unit()}</option>`).join('')}</select></label>
@@ -546,7 +546,7 @@ function drawCalc(){
 /* ---------- program tab ---------- */
 function renderPlan(){
   const M=U.meta,T=M.targets||{};
-  $('#main').innerHTML=`<section class="panel"><h2>Program</h2>
+  $('#main').innerHTML=loadBox()+`<section class="panel"><h2>Program</h2>
    <div class="fgrid"><label class="vl">Program name<input data-m="name" value="${esc(M.name)}"></label>
    <label class="vl">Week 1 starts (Monday)<input type="date" data-m="start" value="${esc(M.start)}"></label>
    <label class="vl">Meet date (optional)<input type="date" data-m="meet" value="${esc(M.meet||'')}"></label>
@@ -1073,7 +1073,7 @@ document.addEventListener('input',e=>{
   if(t.dataset.rk){const card=t.closest('.card'),r=own(ui.bi).weeks[ui.wi].days[ui.di].rows.find(x=>x.id===card.dataset.id);if(!r)return;
     const before=ruleType(r);readRule(card,r);touch('b'+ui.bi);if(t.dataset.rk==='type'||ruleType(r)!==before)render();else refresh();return}
   if(t.dataset.tm){own(ui.bi).tm[t.dataset.tm]=num(t.value)??t.value;touch('b'+ui.bi);refresh();return}
-  if(t.hasAttribute&&(t.hasAttribute('data-wub')||t.hasAttribute('data-wuc')||t.hasAttribute('data-wum'))){const st=wuS();if(t.hasAttribute('data-wub'))st.bar=t.value;else if(t.hasAttribute('data-wum'))st.maxLast=num(t.value);else st.collars=t.checked;touch('settings');ui.tab==='calc'?drawWu():refresh();return}
+  if(t.hasAttribute&&(t.hasAttribute('data-wub')||t.hasAttribute('data-wuc')||t.hasAttribute('data-wum'))){const st=wuS();if(t.hasAttribute('data-wub'))st.bar=t.value;else if(t.hasAttribute('data-wum'))st.maxLast=num(t.value);else st.collars=t.checked;touch('settings');ui.tab==='calc'?drawWu():ui.tab==='plan'?toast(t.hasAttribute('data-wuc')?(t.checked?'Plate loading now includes collars':'Plate loading now without collars'):'Saved'):refresh();return}
   if(t.dataset.wuf){wuS().fixed[t.dataset.wuf]=t.value;touch('settings');if(ui.tab==='calc'){const e=$('#wulist');if(e)e.innerHTML=wuHTML(ui.wuW,ui.wuR||'3',ui.wuLift||'squat','calc')}else refresh();return}
   if(['wuw','wurp','wul'].includes(t.id)){ui.wuW=$('#wuw').value;ui.wuR=$('#wurp').value;ui.wuLift=$('#wul').value;persist();drawWu();return}
   if(t.dataset.bdg){const g=bdS();if(t.dataset.bdg==='auto'){g.auto=t.checked;touch('settings');render();return}const v=num(t.value);if(v>=5&&v<=10){g.rpe=v;touch('settings');refresh()}return}
@@ -1205,7 +1205,7 @@ function cloudExitClient(quiet){if(!C.view)return;cloudFlush();if(C.unsub){C.uns
 async function cloudClients(){const{collection,query,where,getDocs}=C.F;
   const snap=await getDocs(query(collection(C.fs,'users'),where('coachEmail','==',myEmail())));
   const out=[];snap.forEach(d=>{if(d.id!==C.user.uid)out.push({uid:d.id,...d.data()})});out.sort((a,b)=>String(a.name||a.email).localeCompare(String(b.name||b.email)));return out}
-const authMsg=e=>({'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with that email. Tap Create account.','auth/email-already-in-use':'That email already has an account. Tap Sign in.','auth/weak-password':'Use a password with at least 6 characters.','auth/invalid-email':'That email doesn’t look right.','auth/missing-password':'Type a password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection.'}[e&&e.code]||'Something went wrong. Try again.');
+const authMsg=e=>({'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with that email. Tap Create account.','auth/email-already-in-use':'That email already has an account. Tap Sign in.','auth/weak-password':'Use a password with at least 6 characters.','auth/invalid-email':'That email doesn’t look right.','auth/missing-password':'Type a password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection.','auth/requires-recent-login':'For safety, sign out and back in, then try again.'}[e&&e.code]||'Something went wrong. Try again.');
 function coachBar(){let b=document.getElementById('coachbar');
   if(!C.view){if(b)b.remove();return}
   if(!b){b=document.createElement('div');b.id='coachbar';b.className='coachbar';const h=document.querySelector('header.top');h.parentNode.insertBefore(b,h.nextSibling)}
@@ -1228,6 +1228,12 @@ function accountBox(wizard){
   return `<section class="panel acct"><h3>Your account</h3><p>Signed in as <b>${esc(C.user.email)}</b>. Your program syncs to every device you sign in on.</p>
     <label class="vl">Your name (shown to your coach)<input id="cname" value="${esc(C.prof.name||'')}" autocomplete="name"></label>
     <div class="row" style="margin-top:12px"><button class="ghost" data-cact="signout">Sign out</button></div>${msg}
+    <details style="margin-top:12px"><summary class="vtip"><b>Change password</b></summary>
+    <form onsubmit="return false" style="max-width:420px"><input type="text" autocomplete="username" value="${esc(C.user.email)}" hidden>
+    <label class="vl">Current password<input type="password" id="c_pw0" autocomplete="current-password"></label>
+    <label class="vl">New password (6+ characters)<input type="password" id="c_pw1" autocomplete="new-password"></label>
+    <label class="vl">New password again<input type="password" id="c_pw2" autocomplete="new-password"></label>
+    <div class="row" style="margin-top:12px"><button class="ghost" type="button" data-cact="changepw">Change password</button></div></form></details>
     ${ver?'':`<div class="cverify"><p class="vtip"><b>Verify your email</b> if you want to coach other people. Check your inbox for the link, then tap “I’ve verified”.</p><div class="row"><button class="ghost" data-cact="sendverify">Send verification email</button><button class="ghost" data-cact="checkverify">I’ve verified</button></div></div>`}</section>
    <section class="panel acct"><h3>My coach</h3><p class="vtip">Type your coach’s email to let them see and edit your program. Leave it empty to remove access.</p>
     <label class="vl">Coach’s email<input type="email" id="ccoach" value="${esc(C.prof.coachEmail||'')}" inputmode="email" autocapitalize="off"></label>
@@ -1243,6 +1249,10 @@ document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.c
     if(a==='signin'){if(!em()||!pw()){cMsg('Type your email and password.');return}cMsg('Signing in…');await A.signInWithEmailAndPassword(C.auth,em(),pw());C.msg='';return}
     if(a==='signup'){if(!em()||!pw()){cMsg('Type an email and choose a password (6+ characters).');return}cMsg('Creating your account…');const r=await A.createUserWithEmailAndPassword(C.auth,em(),pw());C.msg='';A.sendEmailVerification(r.user).catch(()=>{});toast('Account created');return}
     if(a==='forgot'){if(!em()){cMsg('Type your email above first, then tap Forgot password.');return}await A.sendPasswordResetEmail(C.auth,em());cMsg('Password reset email sent. Check your inbox (and spam).');return}
+    if(a==='changepw'){const p0=$('#c_pw0').value,p1=$('#c_pw1').value,p2=$('#c_pw2').value;
+      if(!p0||!p1){cMsg('Type your current password and a new one.');return}if(p1.length<6){cMsg('Use a new password with at least 6 characters.');return}if(p1!==p2){cMsg('The two new passwords don’t match.');return}
+      cMsg('Changing your password…');await A.reauthenticateWithCredential(C.user,A.EmailAuthProvider.credential(C.user.email,p0));await A.updatePassword(C.user,p1);
+      ['c_pw0','c_pw1','c_pw2'].forEach(id=>{const e=$('#'+id);if(e)e.value=''});cMsg('Password changed. Use the new one next time you sign in on any device.');toast('Password changed');return}
     if(a==='signout'){cloudFlush();await A.signOut(C.auth);toast('Signed out. Your program stays on this device.');return}
     if(a==='sendverify'){await A.sendEmailVerification(C.user);cMsg('Verification email sent to '+C.user.email+'. Check your inbox (and spam).');return}
     if(a==='checkverify'){await C.user.reload();await C.user.getIdToken(true);C.user=C.auth.currentUser;if(C.user.emailVerified){C.msg='';toast('Email verified');render()}else cMsg('Not verified yet. Open the link in the email first.');return}
@@ -1264,7 +1274,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.c
   booted=true;header();render();cloudBoot();
 })();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-05i';
+var APP_VERSION='2026-12-05j';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');

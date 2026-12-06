@@ -770,7 +770,7 @@ async function gBoot(){if(!gPossible())return;G.on=true;G.st='loading';
   G.st='out';render();
   G.A.onAuthStateChanged(G.auth,user=>{if(user&&G.user&&user.uid===G.user.uid)return;if(G.view)gExit(true);if(G.unsub){G.unsub();G.unsub=null}G.clients=null;
     G.user=user||null;G.ask=null;if(user)gStart();else{G.st='out';render()}})}
-const gAuthMsg=e=>({'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with that email. Tap Create account.','auth/email-already-in-use':'That email already has an account. Tap Sign in.','auth/weak-password':'Use a password with at least 6 characters.','auth/invalid-email':'That email doesn’t look right.','auth/missing-password':'Type a password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection.'}[e&&e.code]||'Something went wrong. Try again.');
+const gAuthMsg=e=>({'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with that email. Tap Create account.','auth/email-already-in-use':'That email already has an account. Tap Sign in.','auth/weak-password':'Use a password with at least 6 characters.','auth/invalid-email':'That email doesn’t look right.','auth/missing-password':'Type a password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection.','auth/requires-recent-login':'For safety, sign out and back in, then try again.'}[e&&e.code]||'Something went wrong. Try again.');
 
 /* coaching */
 const gEmail=()=>(G.user&&G.user.email||'').trim().toLowerCase();
@@ -806,6 +806,12 @@ function acctBox(setup){if(!G.on)return'';
   return `<section class="panel"><h2>Your account</h2><p class="small">Signed in as <b>${esc(G.user.email)}</b>. Your routine and history sync to every device you sign in on.</p>
     <label class="f">Your name (shown to your coach)<input id="gname" value="${esc(G.prof.name||'')}" autocomplete="name"></label>
     <div class="row" style="margin-top:12px"><button class="btn" data-ga="signout">Sign out</button></div>${msg}
+    <details style="margin-top:12px"><summary class="small"><b>Change password</b></summary>
+    <form onsubmit="return false" style="max-width:420px"><input type="text" autocomplete="username" value="${esc(G.user.email)}" hidden>
+    <label class="f">Current password<input type="password" id="g_pw0" autocomplete="current-password"></label>
+    <label class="f">New password (6+ characters)<input type="password" id="g_pw1" autocomplete="new-password"></label>
+    <label class="f">New password again<input type="password" id="g_pw2" autocomplete="new-password"></label>
+    <div class="row" style="margin-top:12px"><button class="btn" type="button" data-ga="changepw">Change password</button></div></form></details>
     ${ver?'':`<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><p class="small mute"><b>Verify your email</b> if you want to coach other people. Open the link in the email from Firebase, then tap “I’ve verified”.</p><div class="row"><button class="btn" data-ga="sendverify">Send verification email</button><button class="btn" data-ga="checkverify">I’ve verified</button></div></div>`}</section>
    <section class="panel"><h2>My coach</h2><p class="small mute">Type your coach’s email to let them see and edit your routine and history. Leave it empty to remove access.</p>
     <label class="f">Coach’s email<input type="email" id="gcoach" value="${esc(G.prof.coachEmail||'')}" inputmode="email" autocapitalize="off"></label>
@@ -819,6 +825,10 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest&&ev.targe
     if(a==='signin'){if(!em()||!pw()){gMsg('Type your email and password.');return}gMsg('Signing in…');await A.signInWithEmailAndPassword(G.auth,em(),pw());G.msg='';return}
     if(a==='signup'){if(!em()||!pw()){gMsg('Type an email and choose a password (6+ characters).');return}gMsg('Creating your account…');const r=await A.createUserWithEmailAndPassword(G.auth,em(),pw());G.msg='';A.sendEmailVerification(r.user).catch(()=>{});toast('Account created');return}
     if(a==='forgot'){if(!em()){gMsg('Type your email above first, then tap Forgot password.');return}await A.sendPasswordResetEmail(G.auth,em());gMsg('Password reset email sent. Check your inbox (and spam).');return}
+    if(a==='changepw'){const p0=$('#g_pw0').value,p1=$('#g_pw1').value,p2=$('#g_pw2').value;
+      if(!p0||!p1){gMsg('Type your current password and a new one.');return}if(p1.length<6){gMsg('Use a new password with at least 6 characters.');return}if(p1!==p2){gMsg('The two new passwords don’t match.');return}
+      gMsg('Changing your password…');await A.reauthenticateWithCredential(G.user,A.EmailAuthProvider.credential(G.user.email,p0));await A.updatePassword(G.user,p1);
+      ['g_pw0','g_pw1','g_pw2'].forEach(id=>{const e=$('#'+id);if(e)e.value=''});gMsg('Password changed. Use the new one next time you sign in on any device.');toast('Password changed');return}
     if(a==='signout'){saveNow();await A.signOut(G.auth);toast('Signed out. Your workouts stay on this device.');return}
     if(a==='useremote'){gChoose(true);return}
     if(a==='uselocal'){gChoose(false);return}
@@ -834,7 +844,7 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest&&ev.targe
 
 render();gBoot();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-05f';
+var APP_VERSION='2026-12-05g';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
