@@ -126,6 +126,11 @@ thead th{font-weight:600;color:var(--mute)}
 td.bk{background:color-mix(in srgb,var(--bp) 12%,transparent)}
 td.hit{background:var(--iron);color:var(--on-iron);font-weight:700}
 .pt input{width:62px;border:1px solid var(--line);background:var(--bg);border-radius:5px;padding:4px;text-align:right;font-size:14px}
+.coachbar{position:sticky;top:0;z-index:30;background:#c2410c;color:#fff;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:8px max(4vw,12px);font-size:15px}
+.coachbar button{border:0;background:#fff;color:#7c2d12;border-radius:8px;padding:8px 12px;min-height:40px;font-weight:700}
+.acct .cmsg{font-size:14px;margin:8px 0 0;min-height:1em}.acct .cform{max-width:420px}.acct.ask{border:2px solid #c2410c}
+.cverify{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.clist{list-style:none;padding:0;margin:8px 0}.clist li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.clist small{color:var(--mute)}
 section.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
 .tg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .tg div{border-left:5px solid var(--c);padding:4px 10px}.tg b{font:700 30px/1 "Barlow Condensed";display:block}.tg small{color:var(--mute)}
@@ -362,19 +367,10 @@ function today(){
 const dirty=new Set();let tmr=null,writing=false;
 let warnedStore=false;
 const dlCap=window.claude&&window.claude.use?Promise.resolve(window.claude.use('downloads')).catch(()=>null):null;
-function persist(){try{localStorage.setItem(LS,JSON.stringify({U,ui,calc}));warnedStore=false}catch(e){if(!warnedStore){warnedStore=true;status('This browser isn’t saving data (private mode or storage full). Download a backup to keep your work.');toast('Browser storage unavailable — download a backup')}}}
+function persist(){if(C.view)return;try{localStorage.setItem(LS,JSON.stringify({U,ui,calc}));warnedStore=false}catch(e){if(!warnedStore){warnedStore=true;status('This browser isn’t saving data (private mode or storage full). Download a backup to keep your work.');toast('Browser storage unavailable — download a backup')}}}
 function touch(key){const t=Date.now();if(key==='settings')U.ts=t;else if(key==='meta')U.mts=t;else{const bi=+key.slice(1);if(U.blocks[bi])U.blocks[bi].t=t}
   persist();dirty.add(key);clearTimeout(tmr);tmr=setTimeout(flush,900)}
-async function flush(){
-  if(!db||!uid||writing)return;writing=true;
-  try{for(const k of [...dirty]){dirty.delete(k);const ref=db.collection('data/users/'+uid).doc(k);
-      if(k==='settings')await ref.set({table:U.table||null,vbt:U.vbt||[],t:U.ts||0});
-      else if(k==='meta'){if(U.meta)await ref.set({...U.meta,t:U.mts||0});else await ref.delete()}
-      else{const b=U.blocks[+k.slice(1)];if(b)await ref.set(b);else await ref.delete()}}
-    status('Saved to your account · works on any device you sign in on')}
-  catch(e){status(e&&e.code==='quota_exceeded'?'Account storage is full — saved on this device only':'Couldn’t reach your account — saved on this device for now')}
-  writing=false;if(dirty.size)setTimeout(flush,600);
-}
+function flush(){cloudFlush()}
 const status=t=>{$('#status').textContent=t};
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1600)}
 
@@ -621,7 +617,7 @@ function sampleDay(j,wi,bi){
 function nextMonday(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+((8-d.getDay())%7||7));return d.toISOString().slice(0,10)}
 function renderWizard(){
   $('#tabs').hidden=true;
-  $('#main').innerHTML=`<section class="panel"><h2>Set up your program</h2><p class="vtip">Takes a minute. Everything here can be changed later in the Program tab.</p>
+  $('#main').innerHTML=accountBox(true)+`<section class="panel"><h2>${C.view?'Set up '+esc(C.view.label)+'’s program':'Set up your program'}</h2><p class="vtip">Takes a minute. Everything here can be changed later in the Program tab.</p>
    <div class="fgrid"><label class="vl">Program name<input id="wn" value="My Meet Prep"></label>
    <label class="vl">Week 1 starts (Monday)<input type="date" id="ws" value="${nextMonday()}"></label>
    <label class="vl">Meet date (optional)<input type="date" id="wm"></label>
@@ -638,7 +634,7 @@ function renderWizard(){
    <details><summary><b>Have a backup file or a shared program?</b></summary><p class="vtip">Restore a backup file, or paste a program someone shared.</p>
    <label class="ghost filebtn" style="margin:8px 0">Restore from backup file<input type="file" id="ul" accept=".json,application/json"></label>
    <textarea class="bk" id="wpaste"></textarea><button class="ghost" id="wload">Load pasted program</button></details>
-   <p class="vtip">Everything you enter stays in this browser on this device.</p></section>`;
+   <p class="vtip">${C.user?'This program saves to your account and syncs to your other devices.':'Everything you enter stays in this browser on this device.'}</p></section>`;
 }
 function createFromWizard(){
   const g=id=>$('#'+id).value,days=[...document.querySelectorAll('[data-wd]')].filter(x=>x.checked).map(x=>+x.dataset.wd);
@@ -661,15 +657,15 @@ function loadShared(txt){
 
 /* ---------- data view ---------- */
 function renderData(){
-  $('#main').innerHTML=`<section class="panel"><h2>Your data</h2><p>${esc($('#status').textContent)}</p>
-   <p class="vtip">Your program, logs and bar-speed model live only in this browser on this device. Nobody else using this app can see them. Clearing your browser data, using private browsing, or switching phone or browser starts you fresh, so keep a backup.</p>
+  $('#main').innerHTML=accountBox()+`<section class="panel"><h2>${C.view?esc(C.view.label)+'’s data':'Your data'}</h2><p>${esc($('#status').textContent)}</p>
+   <p class="vtip">${C.view?'Backups and sharing here use your client’s program.':C.user?'Your program, logs and bar-speed model are saved on this device and in your account, so they’re on every device you sign in on. Only you (and a coach you add) can see them. A backup file is still a good extra safety net.':'Your program, logs and bar-speed model live only in this browser on this device. Nobody else using this app can see them. Clearing your browser data, using private browsing, or switching phone or browser starts you fresh, so keep a backup.'}</p>
    <div class="row"><button class="solid" id="dl">Download backup file</button><label class="ghost filebtn" style="width:auto;margin:0">Restore from file<input type="file" id="ul" accept=".json,application/json"></label></div></section>
   <section class="panel"><h3>Share this program</h3><p class="vtip" style="margin:4px 0 10px">Copies the program itself (blocks, days, exercises, targets) without your logs, videos or maxes history. Someone else pastes it on their setup screen or below.</p>
    <button class="solid" id="share">Copy program to share</button>
    <p><textarea class="bk" id="rest" placeholder="Paste a shared program or a backup here"></textarea></p><button class="ghost" id="restore">Load what’s pasted</button></section>
   <section class="panel"><h3>Backup as text</h3><p class="vtip" style="margin:4px 0 10px">If downloads don’t work here, copy everything as text and paste it into a note. Paste it in the box above to restore.</p><button class="ghost" id="copy">Copy full backup</button></section>
   ${updBox()}
-  <section class="panel"><h3>Start over</h3><p class="vtip" style="margin:4px 0 10px">Deletes this program and its logs from this browser and opens the setup screen. Copy a backup first if you might want it back.</p><button class="ghost danger" id="wipe">Delete program and start over</button></section>`;
+  ${C.view?'':`<section class="panel"><h3>Start over</h3><p class="vtip" style="margin:4px 0 10px">Deletes this program and its logs from this browser and opens the setup screen. Copy a backup first if you might want it back.</p><button class="ghost danger" id="wipe">Delete program and start over</button></section>`}`;
 }
 /* ---------- bar speed from video ---------- */
 const PRIOR={squat:{mvt:.30,k:.075},bench:{mvt:.17,k:.06},deadlift:{mvt:.20,k:.065}};
@@ -964,10 +960,11 @@ function modelPanel(){
 
 /* ---------- routing ---------- */
 function render(){
-  if(!U.meta){renderWizard();persist();return}
+  if(!U.meta){renderWizard();persist();coachBar();return}
   $('#tabs').hidden=false;
   for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-current',b.dataset.t===ui.tab);
   ({train:renderTrain,calc:renderCalc,plan:renderPlan,data:renderData}[ui.tab]||renderTrain)();persist();
+  if(C.ask&&ui.tab!=='data')$('#main').insertAdjacentHTML('afterbegin',accountBox());coachBar();
 }
 let armed=null;
 document.addEventListener('click',e=>{
@@ -1097,15 +1094,177 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{if(e.target.id==='ul'&&e.target.files&&e.target.files[0]){const f=e.target.files[0];f.text().then(loadShared,()=>toast('Couldn’t read that file'));e.target.value='';return}if(V&&e.target.id==='vf'&&e.target.files&&e.target.files[0]){vLoad(e.target.files[0]);return}if(['cr','cp','cl'].includes(e.target.id)){calc={w:$('#cw').value,reps:+$('#cr').value,rpe:+$('#cp').value,lift:$('#cl').value};persist();drawCalc()}});
 
+/* ---------- accounts, sync across devices, coaching (Firebase) ---------- */
+// Paste your Firebase web settings between the braces to switch on sign-in. Leave as null for browser-only.
+const FB_CONFIG={apiKey:"AIzaSyCdSN2H6wxnjMwSKAz5V6UNC7uMs3TwZoo",authDomain:"training-apps-e11e3.firebaseapp.com",projectId:"training-apps-e11e3",storageBucket:"training-apps-e11e3.firebasestorage.app",messagingSenderId:"900470236186",appId:"1:900470236186:web:40eec9b5b1413adce9dda3"};
+const FBV='10.12.2';
+const C={on:false,st:'off',err:'',user:null,F:null,A:null,fs:null,auth:null,view:null,stash:null,unsub:null,ask:null,prof:{},clients:null,msg:'',needRender:false};
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const cloudPossible=()=>!!FB_CONFIG&&typeof location!=='undefined'&&/^https?:$/.test(location.protocol)&&!window.claude;
+const tUid=()=>C.view?C.view.uid:C.user&&C.user.uid;
+const myEmail=()=>C.user&&C.user.email?C.user.email.trim().toLowerCase():'';
+function localT(k){if(k==='settings')return U.ts||0;if(k==='meta')return U.mts||0;const b=U.blocks[+k.slice(1)];return b&&b.t||0}
+function localKeys(){const ks=['meta','settings'];for(let i=0;i<nB();i++)ks.push('b'+i);return ks}
+function docData(k){let o,t;
+  if(k==='settings'){o={table:U.table||null,vbt:U.vbt||[],bd:U.bd||null,wu:U.wu||null};t=U.ts||0}
+  else if(k==='meta'){if(!U.meta)return null;o=U.meta;t=U.mts||0}
+  else{const b=U.blocks[+k.slice(1)];if(!b)return null;o=b;t=b.t||0}
+  return{t:t||Date.now(),j:JSON.stringify(o)}}
+function fromDoc(k,d){let o;try{o=JSON.parse(d.j)}catch(e){return}
+  if(k==='settings'){U.table=o.table||null;U.vbt=o.vbt||[];if(o.bd)U.bd=o.bd;if(o.wu)U.wu=o.wu;U.ts=d.t||0}
+  else if(k==='meta'){U.meta=o;U.mts=d.t||0}
+  else if(/^b\d+$/.test(k)){o.t=d.t||o.t||0;U.blocks[+k.slice(1)]=o}}
+function prune(){const n=nB();for(const k of Object.keys(U.blocks))if(+k>=n)delete U.blocks[k];
+  if(!U.meta){ui.bi=0;ui.wi=0;ui.di=0;return}
+  if(ui.bi>=n)ui.bi=0;const B=blk(ui.bi);if(!B)return;if(ui.wi>=B.weeks.length)ui.wi=0;const W=B.weeks[ui.wi];if(W&&ui.di>=W.days.length)ui.di=0}
+let cPend=0;
+function cloudFlush(){
+  if(!C.user||!C.F||C.st!=='ready'||C.ask)return;
+  const u=tUid(),{doc,setDoc,deleteDoc}=C.F;
+  for(const k of [...dirty]){dirty.delete(k);const ref=doc(C.fs,'users',u,'docs',k),d=docData(k);
+    if(d&&d.j.length>950000){status('This part of your program is too big to sync ('+k+'). It’s saved on this device; download a backup.');continue}
+    cPend++;(d?setDoc(ref,d):deleteDoc(ref)).then(()=>{if(--cPend===0)status(C.view?`Saved to ${C.view.label}’s program`:'Synced to your account · open it on any device you sign in on')},
+      e=>{cPend--;status(e&&e.code==='permission-denied'?'Your account didn’t allow that save. Saved on this device only.':'Couldn’t reach your account. Saved on this device; it will sync when you’re back online.')})}
+  if(!navigator.onLine)status('Offline · saved on this device, will sync when you’re back online');
+  if(!C.view&&dirty.size===0)profileSync();
+}
+let profT=0;
+function profileSync(force){if(!C.user||C.view)return;const now=Date.now();if(!force&&now-profT<60000)return;profT=now;
+  const{doc,setDoc}=C.F;setDoc(doc(C.fs,'users',C.user.uid),{email:myEmail(),name:C.prof.name||'',prog:U.meta&&U.meta.name||'',t:now},{merge:true}).catch(()=>{})}
+function cloudSoftRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#main')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){C.needRender=true;return}header();render()}
+document.addEventListener('focusout',()=>{if(C.needRender){C.needRender=false;setTimeout(()=>{const a=document.activeElement;if(!(a&&a.closest&&a.closest('#main')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))){header();render()}else C.needRender=true},50)}});
+function cloudListen(u){
+  if(C.unsub){C.unsub();C.unsub=null}
+  const{collection,onSnapshot}=C.F;
+  C.unsub=onSnapshot(collection(C.fs,'users',u,'docs'),snap=>{let ch=false;
+    snap.docChanges().forEach(c=>{const k=c.doc.id;if(c.doc.metadata.hasPendingWrites||dirty.has(k))return;
+      if(c.type==='removed'){if(k==='meta'&&U.meta){U.meta=null;U.blocks={};U.mts=Date.now();ch=true}return}
+      const d=c.doc.data();if((d.t||0)>localT(k)){fromDoc(k,d);ch=true}});
+    if(ch){prune();persist();cloudSoftRender()}},
+    e=>{status(e&&e.code==='permission-denied'?'Your account no longer has access to this program.':'Lost connection to your account. Saved on this device.')});
+}
+async function cloudRemote(u){const{collection,getDocs}=C.F;const snap=await getDocs(collection(C.fs,'users',u,'docs'));const r={};snap.forEach(d=>r[d.id]=d.data());return r}
+function cloudUploadAll(remote){for(const k of localKeys())dirty.add(k);for(const k of Object.keys(remote||{}))if(!localKeys().includes(k))dirty.add(k);cloudFlush()}
+function cloudMerge(remote){
+  const keys=new Set([...Object.keys(remote),...localKeys()]);
+  if(remote.meta&&(remote.meta.t||0)>localT('meta'))fromDoc('meta',remote.meta);
+  for(const k of keys){if(k==='meta')continue;const rt=remote[k]?(remote[k].t||0):0,lt=localT(k);
+    if(rt>lt)fromDoc(k,remote[k]);else if(lt>rt&&(k==='settings'||+k.slice(1)<nB()))dirty.add(k)}
+  if((localT('meta')>((remote.meta&&remote.meta.t)||0))&&U.meta)dirty.add('meta');
+  for(const k of Object.keys(remote))if(/^b\d+$/.test(k)&&+k.slice(1)>=nB())dirty.add(k);
+  prune();persist();cloudFlush();
+}
+async function cloudStart(){
+  const u=C.user.uid;status('Connecting to your account…');
+  try{const{doc,getDoc}=C.F;const p=await getDoc(doc(C.fs,'users',u));C.prof=p.exists()?p.data():{};}catch(e){C.prof={}}
+  let remote;try{remote=await cloudRemote(u)}catch(e){status('Couldn’t reach your account. Using this device’s copy for now.');C.st='ready';render();return}
+  C.st='ready';const hadMeta=!!U.meta;
+  const linked=lsGet('pl-sync-uid')===u;
+  if(!remote.meta){if(U.meta)cloudUploadAll(remote)}
+  else if(!U.meta||linked)cloudMerge(remote);
+  else{C.ask=remote;}
+  if(!C.ask){lsSet('pl-sync-uid',u);cloudListen(u);if(!hadMeta&&U.meta)Object.assign(ui,{tab:'train',edit:false},today())}
+  profileSync(true);header();render();
+  if(!C.ask)status('Synced to your account · open it on any device you sign in on');
+}
+function cloudChoose(useRemote){const remote=C.ask;C.ask=null;if(!remote)return;
+  if(useRemote){U={blocks:{},table:null,ts:0,meta:null,mts:0};for(const k of Object.keys(remote))fromDoc(k,remote[k]);dirty.clear();prune();persist();Object.assign(ui,{tab:'train',edit:false},today())}
+  else{const t=Date.now();U.mts=t;U.ts=t;for(let i=0;i<nB();i++)if(U.blocks[i])U.blocks[i].t=t;persist();cloudUploadAll(remote)}
+  lsSet('pl-sync-uid',C.user.uid);cloudListen(C.user.uid);header();render();toast(useRemote?'Loaded the program from your account':'This device’s program is now in your account')}
+async function cloudBoot(){
+  if(!cloudPossible())return;C.on=true;C.st='loading';
+  try{const b='https://www.gstatic.com/firebasejs/'+FBV+'/';
+    const[app,auth,fs]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
+    const a=app.initializeApp(FB_CONFIG);C.A=auth;C.F=fs;C.auth=auth.getAuth(a);C.fs=fs.getFirestore(a);
+  }catch(e){C.st='error';C.err='Couldn’t load sign-in. Check your internet connection and reopen the app.';render();return}
+  C.st='out';render();
+  C.A.onAuthStateChanged(C.auth,user=>{
+    if(user&&C.user&&user.uid===C.user.uid)return;
+    if(C.view)cloudExitClient(true);
+    if(C.unsub){C.unsub();C.unsub=null}
+    C.user=user||null;C.clients=null;C.ask=null;
+    if(user){C.st='starting';render();cloudStart()}
+    else{C.st='out';C.prof={};status('Saved in this browser only · sign in on the Data tab to sync your devices');render()}
+  });
+}
+/* coaching */
+async function cloudOpenClient(uid,label){
+  if(!C.user)return;cloudFlush();
+  C.stash=JSON.stringify({U,ui});C.view={uid,label};if(C.unsub){C.unsub();C.unsub=null}
+  status('Opening '+label+'’s program…');
+  try{const r=await cloudRemote(uid);U={blocks:{},table:null,ts:0,meta:null,mts:0};for(const k of Object.keys(r))fromDoc(k,r[k]);dirty.clear();
+    ui={tab:'train',bi:0,wi:0,di:0,edit:false};if(U.meta)Object.assign(ui,today());prune();cloudListen(uid);
+    status('Coaching '+label+' · changes save to their program');header();render();window.scrollTo(0,0)}
+  catch(e){cloudExitClient(true);toast('Couldn’t open that program');status(e&&e.code==='permission-denied'?'That client hasn’t added you as their coach, or your email isn’t verified.':'Couldn’t reach the server.')}
+}
+function cloudExitClient(quiet){if(!C.view)return;cloudFlush();if(C.unsub){C.unsub();C.unsub=null}
+  const s=JSON.parse(C.stash||'{}');C.view=null;C.stash=null;if(s.U)U=s.U;if(s.ui)ui=s.ui;dirty.clear();prune();
+  if(C.user&&!quiet)cloudListen(C.user.uid);
+  if(!quiet){status('Back to your program');header();render()}}
+async function cloudClients(){const{collection,query,where,getDocs}=C.F;
+  const snap=await getDocs(query(collection(C.fs,'users'),where('coachEmail','==',myEmail())));
+  const out=[];snap.forEach(d=>{if(d.id!==C.user.uid)out.push({uid:d.id,...d.data()})});out.sort((a,b)=>String(a.name||a.email).localeCompare(String(b.name||b.email)));return out}
+const authMsg=e=>({'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with that email. Tap Create account.','auth/email-already-in-use':'That email already has an account. Tap Sign in.','auth/weak-password':'Use a password with at least 6 characters.','auth/invalid-email':'That email doesn’t look right.','auth/missing-password':'Type a password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection.'}[e&&e.code]||'Something went wrong. Try again.');
+function coachBar(){let b=document.getElementById('coachbar');
+  if(!C.view){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='coachbar';b.className='coachbar';const h=document.querySelector('header.top');h.parentNode.insertBefore(b,h.nextSibling)}
+  b.innerHTML=`<span>Coaching <b>${esc(C.view.label)}</b> · your changes save to their program</span><button type="button" data-cact="exit">Back to my program</button>`}
+function accountBox(wizard){
+  if(!C.on)return'';
+  const msg=C.msg?`<p class="cmsg" role="status">${esc(C.msg)}</p>`:'<p class="cmsg" role="status"></p>';
+  if(C.st==='loading'||C.st==='starting')return `<section class="panel acct"><h3>Account</h3><p class="vtip">Connecting…</p></section>`;
+  if(C.st==='error')return `<section class="panel acct"><h3>Account</h3><p class="vtip">${esc(C.err)}</p></section>`;
+  if(C.view)return `<section class="panel acct"><h3>Coaching ${esc(C.view.label)}</h3><p class="vtip">You’re looking at your client’s program. Edits save straight to it, and they’ll see them next time they open the app.</p><button class="solid" data-cact="exit">Back to my program</button></section>`;
+  if(C.ask){const nm=(()=>{try{return JSON.parse(C.ask.meta.j).name}catch(e){return''}})();
+    return `<section class="panel acct ask"><h3>Which program do you want to keep?</h3><p class="vtip">Your account already has a program${nm?` (<b>${esc(nm)}</b>)`:''}, and this device has a different one${U.meta&&U.meta.name?` (<b>${esc(U.meta.name)}</b>)`:''}. Pick one; it replaces the other. Download a backup first if you’re unsure.</p>
+    <div class="row"><button class="solid" data-cact="useremote">Use my account’s program</button><button class="ghost" data-cact="uselocal">Use this device’s program</button><button class="ghost" id="dl">Download backup first</button></div></section>`}
+  if(!C.user)return `<section class="panel acct"><h3>${wizard?'Already use this app? Sign in':'Sign in to sync your devices'}</h3>
+    <p class="vtip">${wizard?'Your program loads from your account. New here? Make an account so your program is on all your devices, or skip this and just fill in the setup below.':'Make a free account and your program, logs and settings are on every phone or computer you sign in on. Without one, everything stays on this device only.'}</p>
+    <form class="cform" onsubmit="return false"><label class="vl">Email<input type="email" id="cem" autocomplete="username" inputmode="email" autocapitalize="off"></label>
+    <label class="vl">Password<input type="password" id="cpw" autocomplete="current-password"></label>
+    <div class="row" style="margin-top:12px"><button class="solid" type="button" data-cact="signin">Sign in</button><button class="ghost" type="button" data-cact="signup">Create account</button><button class="ghost" type="button" data-cact="forgot">Forgot password?</button></div></form>${msg}</section>`;
+  const ver=C.user.emailVerified;
+  return `<section class="panel acct"><h3>Your account</h3><p>Signed in as <b>${esc(C.user.email)}</b>. Your program syncs to every device you sign in on.</p>
+    <label class="vl">Your name (shown to your coach)<input id="cname" value="${esc(C.prof.name||'')}" autocomplete="name"></label>
+    <div class="row" style="margin-top:12px"><button class="ghost" data-cact="signout">Sign out</button></div>${msg}
+    ${ver?'':`<div class="cverify"><p class="vtip"><b>Verify your email</b> if you want to coach other people. Check your inbox for the link, then tap “I’ve verified”.</p><div class="row"><button class="ghost" data-cact="sendverify">Send verification email</button><button class="ghost" data-cact="checkverify">I’ve verified</button></div></div>`}</section>
+   <section class="panel acct"><h3>My coach</h3><p class="vtip">Type your coach’s email to let them see and edit your program. Leave it empty to remove access.</p>
+    <label class="vl">Coach’s email<input type="email" id="ccoach" value="${esc(C.prof.coachEmail||'')}" inputmode="email" autocapitalize="off"></label>
+    <div class="row" style="margin-top:12px"><button class="ghost" data-cact="savecoach">Save coach</button></div>${C.prof.coachEmail?`<p class="vtip">${esc(C.prof.coachEmail)} can see and edit your program.</p>`:''}</section>
+   <section class="panel acct"><h3>My clients</h3><p class="vtip">People who typed your email (${esc(myEmail())}) as their coach. Open one to see and edit their program.</p>
+    ${!ver?'<p class="vtip">Verify your email first (above).</p>':C.clients==null?'<button class="ghost" data-cact="clients">Show my clients</button>':!C.clients.length?'<p class="vtip">No clients yet. Ask them to type your email under My coach in their app.</p><button class="ghost" data-cact="clients">Refresh</button>':`<ul class="clist">${C.clients.map(c=>`<li><div><b>${esc(c.name||c.email)}</b><br><small>${esc(c.name?c.email:'')}${c.prog?(c.name?' · ':'')+esc(c.prog):''}</small></div><button class="solid" data-cact="open" data-uid="${esc(c.uid)}" data-label="${esc(c.name||c.email)}">Open</button></li>`).join('')}</ul><button class="ghost" data-cact="clients">Refresh</button>`}</section>`;
+}
+function cMsg(t){C.msg=t;document.querySelectorAll('.cmsg').forEach(e=>e.textContent=t)}
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='cname'&&C.user){C.prof.name=t.value.trim();profileSync(true);toast('Name saved')}});
+document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('[data-cact]');if(!t||!C.on)return;e.preventDefault();
+  const a=t.dataset.cact,A=C.A,em=()=>($('#cem')||{}).value?.trim()||'',pw=()=>($('#cpw')||{}).value||'';
+  try{
+    if(a==='signin'){if(!em()||!pw()){cMsg('Type your email and password.');return}cMsg('Signing in…');await A.signInWithEmailAndPassword(C.auth,em(),pw());C.msg='';return}
+    if(a==='signup'){if(!em()||!pw()){cMsg('Type an email and choose a password (6+ characters).');return}cMsg('Creating your account…');const r=await A.createUserWithEmailAndPassword(C.auth,em(),pw());C.msg='';A.sendEmailVerification(r.user).catch(()=>{});toast('Account created');return}
+    if(a==='forgot'){if(!em()){cMsg('Type your email above first, then tap Forgot password.');return}await A.sendPasswordResetEmail(C.auth,em());cMsg('Password reset email sent. Check your inbox (and spam).');return}
+    if(a==='signout'){cloudFlush();await A.signOut(C.auth);toast('Signed out. Your program stays on this device.');return}
+    if(a==='sendverify'){await A.sendEmailVerification(C.user);cMsg('Verification email sent to '+C.user.email+'. Check your inbox (and spam).');return}
+    if(a==='checkverify'){await C.user.reload();await C.user.getIdToken(true);C.user=C.auth.currentUser;if(C.user.emailVerified){C.msg='';toast('Email verified');render()}else cMsg('Not verified yet. Open the link in the email first.');return}
+    if(a==='savecoach'){const v=($('#ccoach').value||'').trim().toLowerCase();if(v&&!/^\S+@\S+\.\S+$/.test(v)){toast('That email doesn’t look right');return}if(v&&v===myEmail()){toast('That’s your own email');return}
+      const{doc,setDoc,deleteField}=C.F;await setDoc(doc(C.fs,'users',C.user.uid),{email:myEmail(),coachEmail:v||deleteField(),t:Date.now()},{merge:true});C.prof.coachEmail=v;render();toast(v?'Coach saved':'Coach removed');return}
+    if(a==='clients'){t.textContent='Loading…';C.clients=await cloudClients();render();return}
+    if(a==='open'){await cloudOpenClient(t.dataset.uid,t.dataset.label);return}
+    if(a==='exit'){cloudExitClient();return}
+    if(a==='useremote'){cloudChoose(true);return}
+    if(a==='uselocal'){cloudChoose(false);return}
+  }catch(err){if(/^auth\//.test(err&&err.code||''))cMsg(authMsg(err));else{cMsg(err&&err.code==='permission-denied'?'Not allowed. Is your email verified, and have the database rules been published?':'Couldn’t reach the server. Check your connection.');if(a==='clients')render()}}
+});
+
 /* ---------- start ---------- */
 (async()=>{
   let ok=true;try{localStorage.setItem('pl-template-test','1');localStorage.removeItem('pl-template-test')}catch(e){ok=false}
-  status(ok?'Saved in this browser only · nothing is sent anywhere':'This browser isn’t saving data (private mode?). Download a backup before you close it.');
+  status(ok?(cloudPossible()?'Saved in this browser only · sign in on the Data tab to sync your devices':'Saved in this browser only · nothing is sent anywhere'):'This browser isn’t saving data (private mode?). Download a backup before you close it.');
   if(U.meta){let seen=true;try{seen=!!localStorage.getItem('pl-template-seen');localStorage.setItem('pl-template-seen','1')}catch(e){}if(!seen)Object.assign(ui,today())}
-  booted=true;header();render();
+  booted=true;header();render();cloudBoot();
 })();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-05f';
+var APP_VERSION='2026-12-05g';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
