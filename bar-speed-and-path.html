@@ -182,6 +182,8 @@ nav.tabs button{min-height:52px;font-size:14px}
 .hcard h3{font-size:19px}.hmeta{font-size:13px;color:var(--mute);margin:2px 0 8px}
 .intro{color:var(--mute);margin:6px 0 0}
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.updbar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:100;display:flex;align-items:center;gap:12px;background:#15171b;color:#fff;border-radius:12px;padding:8px 8px 8px 14px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:15px;max-width:calc(100vw - 20px)}
+.updbar button{border:0;background:#ff5a1f;color:#fff;font-weight:700;border-radius:9px;min-height:40px;padding:0 14px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -532,6 +534,19 @@ document.addEventListener('change',e=>{const t=e.target;
     o.hist.forEach(h=>{if(h&&h.id&&!ids.has(h.id))store.hist.push(h)});store.hist.sort((a,b)=>String(a.d).localeCompare(String(b.d)));persist();home();toast('Loaded '+o.hist.length+' lifts')}catch(err){toast('That isn’t a saved-lifts file')}});t.value=''}
 });
 home();
+/* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
+const APP_VERSION='2026-12-05a';
+(()=>{
+  if(typeof location==='undefined'||typeof fetch!=='function'||window.claude||!/^https?:$/.test(location.protocol))return;
+  let shown=false;
+  const show=v=>{if(shown)return;shown=true;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
+    d.innerHTML='<span>A new version of this app is ready.</span><button type="button">Update now</button>';
+    d.querySelector('button').addEventListener('click',()=>{d.querySelector('button').textContent='Updating…';setTimeout(()=>location.replace(location.pathname+'?v='+encodeURIComponent(v)),400)});
+    document.body.appendChild(d)};
+  const check=()=>{if(shown)return;fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const APP_VERSION='([^']+)'/);if(m&&m[1]!==APP_VERSION)show(m[1])}).catch(()=>{})};
+  setTimeout(check,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+})();
+
 }
 
 </script>
