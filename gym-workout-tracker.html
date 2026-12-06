@@ -810,7 +810,7 @@ function acctBox(setup){if(!G.on)return'';
    <section class="panel"><h2>My coach</h2><p class="small mute">Type your coach’s email to let them see and edit your routine and history. Leave it empty to remove access.</p>
     <label class="f">Coach’s email<input type="email" id="gcoach" value="${esc(G.prof.coachEmail||'')}" inputmode="email" autocapitalize="off"></label>
     <div class="row" style="margin-top:12px"><button class="btn" data-ga="savecoach">Save coach</button></div>${G.prof.coachEmail?`<p class="small mute">${esc(G.prof.coachEmail)} can see and edit your workouts.</p>`:''}</section>
-   <section class="panel"><h2>My clients</h2><p class="small mute">People who typed your email (${esc(gEmail())}) as their coach. Open one to see their workouts and edit their routine.</p>
+   <section class="panel"><h2>My clients</h2><p class="small mute">People who typed your email (${esc(gEmail())}) as their coach. Open one to see their workouts and edit their routine.</p>${G.cerr?`<p class="small" style="color:#c2410c">${esc(G.cerr)}</p>`:''}
     ${!ver?'<p class="small mute">Verify your email first (above).</p>':G.clients==null?'<button class="btn" data-ga="clients">Show my clients</button>':!G.clients.length?'<p class="small mute">No clients yet. Ask them to type your email under My coach.</p><button class="btn" data-ga="clients">Refresh</button>':`<ul class="clist">${G.clients.map(c=>`<li><div><b>${esc(c.name||c.email)}</b><br><span class="small mute">${esc(c.name?c.email:'')}${c.gym?(c.name?' · ':'')+esc(c.gym):''}</span></div><button class="btn dark" data-ga="open" data-uid="${esc(c.uid)}" data-label="${esc(c.name||c.email)}">Open</button></li>`).join('')}</ul><button class="btn" data-ga="clients">Refresh</button>`}</section>`}
 function gMsg(t){G.msg=t;document.querySelectorAll('.gmsg').forEach(e=>e.textContent=t)}
 document.addEventListener('click',async ev=>{const t=ev.target.closest&&ev.target.closest('[data-ga]');if(!t||!G.on)return;ev.preventDefault();
@@ -826,15 +826,15 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest&&ev.targe
     if(a==='checkverify'){await G.user.reload();await G.user.getIdToken(true);G.user=G.auth.currentUser;if(G.user.emailVerified){G.msg='';toast('Email verified');render()}else gMsg('Not verified yet. Open the link in the email first.');return}
     if(a==='savecoach'){const v=($('#gcoach').value||'').trim().toLowerCase();if(v&&!/^\S+@\S+\.\S+$/.test(v)){toast('That email doesn’t look right');return}if(v&&v===gEmail()){toast('That’s your own email');return}
       const{doc,setDoc,deleteField}=G.F;await setDoc(doc(G.fs,'users',G.user.uid),{email:gEmail(),coachEmail:v||deleteField(),t:Date.now()},{merge:true});G.prof.coachEmail=v;render();toast(v?'Coach saved':'Coach removed');return}
-    if(a==='clients'){t.textContent='Loading…';G.clients=await gClients();render();return}
+    if(a==='clients'){t.textContent='Loading…';G.cerr='';try{G.clients=await gClients()}catch(e1){if(e1&&e1.code==='permission-denied'){await G.user.getIdToken(true);G.clients=await gClients()}else throw e1}render();return}
     if(a==='open'){await gOpen(t.dataset.uid,t.dataset.label);return}
     if(a==='exit'){gExit();return}
-  }catch(err){gMsg(/^auth\//.test(err&&err.code||'')?gAuthMsg(err):err&&err.code==='permission-denied'?'Not allowed. Is your email verified, and are the database rules up to date?':'Couldn’t reach the server. Check your connection.');if(a==='clients')render()}
+  }catch(err){gMsg(/^auth\//.test(err&&err.code||'')?gAuthMsg(err):err&&err.code==='permission-denied'?'Not allowed. Is your email verified, and are the database rules up to date?':'Couldn’t reach the server. Check your connection.');if(a==='clients'){G.cerr=err&&err.code==='permission-denied'?'Firebase refused to list your clients. Make sure your email is verified, then sign out and back in, and check the database rules were published.':'Couldn’t reach the server. Check your connection and try again.';render()}}
 });
 
 render();gBoot();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-05e';
+var APP_VERSION='2026-12-05f';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');

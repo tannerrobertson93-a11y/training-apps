@@ -1232,7 +1232,7 @@ function accountBox(wizard){
    <section class="panel acct"><h3>My coach</h3><p class="vtip">Type your coach’s email to let them see and edit your program. Leave it empty to remove access.</p>
     <label class="vl">Coach’s email<input type="email" id="ccoach" value="${esc(C.prof.coachEmail||'')}" inputmode="email" autocapitalize="off"></label>
     <div class="row" style="margin-top:12px"><button class="ghost" data-cact="savecoach">Save coach</button></div>${C.prof.coachEmail?`<p class="vtip">${esc(C.prof.coachEmail)} can see and edit your program.</p>`:''}</section>
-   <section class="panel acct"><h3>My clients</h3><p class="vtip">People who typed your email (${esc(myEmail())}) as their coach. Open one to see and edit their program.</p>
+   <section class="panel acct"><h3>My clients</h3><p class="vtip">People who typed your email (${esc(myEmail())}) as their coach. Open one to see and edit their program.</p>${C.cerr?`<p class="cmsg" style="color:#c2410c">${esc(C.cerr)}</p>`:''}
     ${!ver?'<p class="vtip">Verify your email first (above).</p>':C.clients==null?'<button class="ghost" data-cact="clients">Show my clients</button>':!C.clients.length?'<p class="vtip">No clients yet. Ask them to type your email under My coach in their app.</p><button class="ghost" data-cact="clients">Refresh</button>':`<ul class="clist">${C.clients.map(c=>`<li><div><b>${esc(c.name||c.email)}</b><br><small>${esc(c.name?c.email:'')}${c.prog?(c.name?' · ':'')+esc(c.prog):''}</small></div><button class="solid" data-cact="open" data-uid="${esc(c.uid)}" data-label="${esc(c.name||c.email)}">Open</button></li>`).join('')}</ul><button class="ghost" data-cact="clients">Refresh</button>`}</section>`;
 }
 function cMsg(t){C.msg=t;document.querySelectorAll('.cmsg').forEach(e=>e.textContent=t)}
@@ -1248,12 +1248,12 @@ document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.c
     if(a==='checkverify'){await C.user.reload();await C.user.getIdToken(true);C.user=C.auth.currentUser;if(C.user.emailVerified){C.msg='';toast('Email verified');render()}else cMsg('Not verified yet. Open the link in the email first.');return}
     if(a==='savecoach'){const v=($('#ccoach').value||'').trim().toLowerCase();if(v&&!/^\S+@\S+\.\S+$/.test(v)){toast('That email doesn’t look right');return}if(v&&v===myEmail()){toast('That’s your own email');return}
       const{doc,setDoc,deleteField}=C.F;await setDoc(doc(C.fs,'users',C.user.uid),{email:myEmail(),coachEmail:v||deleteField(),t:Date.now()},{merge:true});C.prof.coachEmail=v;render();toast(v?'Coach saved':'Coach removed');return}
-    if(a==='clients'){t.textContent='Loading…';C.clients=await cloudClients();render();return}
+    if(a==='clients'){t.textContent='Loading…';C.cerr='';try{C.clients=await cloudClients()}catch(e1){if(e1&&e1.code==='permission-denied'){await C.user.getIdToken(true);C.clients=await cloudClients()}else throw e1}render();return}
     if(a==='open'){await cloudOpenClient(t.dataset.uid,t.dataset.label);return}
     if(a==='exit'){cloudExitClient();return}
     if(a==='useremote'){cloudChoose(true);return}
     if(a==='uselocal'){cloudChoose(false);return}
-  }catch(err){if(/^auth\//.test(err&&err.code||''))cMsg(authMsg(err));else{cMsg(err&&err.code==='permission-denied'?'Not allowed. Is your email verified, and have the database rules been published?':'Couldn’t reach the server. Check your connection.');if(a==='clients')render()}}
+  }catch(err){if(/^auth\//.test(err&&err.code||''))cMsg(authMsg(err));else{cMsg(err&&err.code==='permission-denied'?'Not allowed. Is your email verified, and have the database rules been published?':'Couldn’t reach the server. Check your connection.');if(a==='clients'){C.cerr=err&&err.code==='permission-denied'?'Firebase refused to list your clients. Make sure your email is verified, then sign out and back in, and check the database rules were published.':'Couldn’t reach the server. Check your connection and try again.';render()}}}
 });
 
 /* ---------- start ---------- */
@@ -1264,7 +1264,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.c
   booted=true;header();render();cloudBoot();
 })();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-05h';
+var APP_VERSION='2026-12-05i';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
