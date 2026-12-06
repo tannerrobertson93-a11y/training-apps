@@ -77,6 +77,16 @@ nav.tabs button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var
 .role{display:inline-block;vertical-align:middle;margin-left:6px;padding:1px 8px;border-radius:999px;font:600 12px Barlow;letter-spacing:.01em;border:1.5px solid currentColor;white-space:nowrap}
 .role.auto{border-style:dashed;opacity:.85}
 .role-top{color:var(--sq)}.role-work{color:var(--bp)}.role-back{color:var(--ok)}.role-warm{color:var(--mute)}
+.wubox{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.wus{margin:6px 0 8px}.wus select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 8px;font-size:16px;min-height:40px;color:var(--ink)}
+.wul{display:grid;gap:6px}
+.wuf{margin-top:8px}.wuf .vl input{max-width:280px}
+.wur{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;text-align:left;min-height:52px}
+.wur .n{width:26px;font:700 18px "Barlow Condensed";color:var(--mute);text-align:center}
+.wur .w{flex:1}.wur .w b{font:700 20px "Barlow Condensed"}.wur small{display:block;font-size:13px;color:var(--mute)}
+.wur .j{font:600 15px "Barlow Condensed";color:var(--mute);white-space:nowrap}
+.wur.on{opacity:.55}.wur.on .n{color:var(--ok)}.wur.on .w b{text-decoration:line-through}
+.wur.top{border-color:var(--c,var(--ink));border-width:2px}
 .sets:empty{display:none}.sets{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .slab{font:600 14px Barlow;color:var(--mute);min-width:84px}
 .sbub{display:flex;flex-wrap:wrap;gap:6px}
@@ -238,6 +248,52 @@ function plates(w){
   return s>0.01?'':out.join(' · ')+' /side';
 }
 
+/* ---------- warm-up planner ---------- */
+const wuS=()=>{if(!U.wu)U.wu={style:'normal',bar:'',collars:null};if(!U.wu.fixed)U.wu.fixed={};return U.wu};
+const wuFixed=lift=>String(wuS().fixed[lift]||'').split(/[^0-9.]+/).map(num).filter(v=>v>0).sort((a,b)=>a-b);
+function wuBase(){const st=wuS(),lb=unit()==='lb',bar=num(st.bar)||(lb?45:20),col=(st.collars==null?!lb:st.collars)?(lb?5:2.5)*2:0;return{bar,col,base:bar+col}}
+function wuPlates(w){const{base}=wuBase(),lb=unit()==='lb';if(!(w>base+1e-9))return w>base-1e-9?'empty bar':'';let s=(w-base)/2;const out=[];
+  for(const p of lb?[45,35,25,10,5,2.5]:[25,20,15,10,5,2.5,1.25,0.5]){while(s>=p-1e-9){out.push(p);s-=p}}return s>0.01?'':out.join(' · ')+' /side'}
+function warmup(target,reps,lift){
+  const st=wuS(),{base}=wuBase(),stp=step();reps=parseInt(reps,10)||3;target=num(target);
+  if(!target||target<=base)return[];
+  let pc=st.style==='quick'?[.5,.72,.88]:st.style==='thorough'?[.3,.45,.58,.68,.77,.85,.91]:[.4,.55,.68,.79,.87];
+  if(reps>=6)pc=pc.filter(x=>x<=.8);else if(reps<=2&&st.style!=='quick')pc.push(.94);
+  const lb=unit()==='lb',R=(v,q)=>Math.round(v/q)*q,early=10,late=lb?10:5,minJump=lb?10:5;
+  const out=[],fixed=wuFixed(lift);let prev=0;const repsFor=x=>Math.max(x<.5?5:x<.62?3:x<.74?2:1,reps>=6?3:1);
+  if(fixed.length){for(const w of fixed){if(w>=target-minJump+1e-9||w<=prev)continue;out.push({w,r:repsFor(w/target),p:w/target,fixed:true});prev=w}}
+  else if(lift!=='deadlift'){out.push({w:base,r:st.style==='quick'?5:lift==='squat'?8:10,p:base/target,bar:true});prev=base}
+  const gap=fixed.length?(lb?40:20):minJump,ws=[];
+  for(const x of pc){const w=R(target*x,x<=.75?early:late);if(w<=base||w>=target||w-prev<(x>=.93?Math.min(gap,lb?20:10):gap))continue;
+    ws.push({w,x,raw:target*x,r:Math.max(x<.5?5:x<.62?3:x<.74?2:1,reps>=6?3:1)});prev=w}
+  const maxLast=num(st.maxLast)||(lb?30:15);
+  {const lastW=ws.length?ws[ws.length-1].w:(out.length?out[out.length-1].w:0);
+   if(lastW&&target-lastW>maxLast+1e-9){const f=Math.ceil((target-maxLast)/stp-1e-9)*stp;
+     if(ws.length&&f-lastW<(lb?15:7.5)){const L=ws[ws.length-1],before=ws.length>1?ws[ws.length-2].w:(out.length?out[out.length-1].w:0);if(f>before)L.w=f;else ws.push({w:f,x:f/target,raw:f,r:1})}
+     else if(f<target&&(ws.length||f-lastW>=(lb?15:7.5)))ws.push({w:f,x:f/target,raw:f,r:Math.max(1,reps>=6?3:1)})}
+   else if(ws.length){const L=ws[ws.length-1],before=ws.length>1?ws[ws.length-2].w:(out.length?out[out.length-1].w:0),w=R(L.raw,stp);if(w>before&&w<target&&target-w<=maxLast+1e-9)L.w=w}}
+  ws.forEach(o=>out.push({w:o.w,r:o.r,p:o.w/target}));
+  if(lift==='deadlift'&&!out.length&&!fixed.length){const w=R(target*.5,early);if(w>base&&w<target)out.push({w,r:3,p:w/target})}
+  return out;
+}
+function wuHTML(target,reps,lift,key){
+  target=num(target);const sets=warmup(target,reps,lift),done=(ui.wuDone||{})[key]||[];
+  if(!target)return '<p class="vtip">Enter or log the top set weight to see a warm-up.</p>';
+  if(!sets.length)return `<p class="vtip">That’s light enough to start straight in, or do a set or two with the empty bar.</p>`;
+  let prev=null;const rows=sets.map((x,i)=>{const jump=prev==null?'':`+${fmt(x.w-prev)}`;prev=x.w;const pl=wuPlates(x.w);
+    return `<button class="wur${done.includes(i)?' on':''}" data-wut="${esc(key)}" data-i="${i}" aria-pressed="${done.includes(i)}"><span class="n">${i+1}</span><span class="w"><b>${fmt(x.w)} ${unit()}</b> × ${x.r}<small>${x.bar?'Empty bar':Math.round(x.p*100)+'% of top set'+(x.fixed?' · your set step':'')}${pl&&!x.bar?' · '+pl:''}</small></span><span class="j">${jump}</span></button>`}).join('');
+  const last=sets[sets.length-1],top=`<div class="wur top"><span class="n">★</span><span class="w"><b>${fmt(target)} ${unit()}</b> × ${esc(reps||'')}<small>Top set${wuPlates(target)&&wuPlates(target)!=='empty bar'?' · '+wuPlates(target):''}</small></span><span class="j">+${fmt(target-last.w)}</span></div>`;
+  return `<div class="wul">${rows}${top}</div><p class="vtip">Rest about a minute between the early sets and 2–3 minutes before the last one and your top set. Tap a set to tick it off.</p>`;
+}
+function wuSettings(){const st=wuS(),lb=unit()==='lb',{bar}=wuBase(),col=st.collars==null?!lb:st.collars;
+  return `<div class="wus"><div class="chips">${[['quick','Quick'],['normal','Normal'],['thorough','Thorough']].map(([k,n])=>`<button data-wus="${k}" aria-pressed="${st.style===k}">${n}</button>`).join('')}</div>
+   <div class="row" style="margin-top:6px"><label class="bdr">Bar <select data-wub>${(lb?[45,35,25]:[20,15,10]).map(b=>`<option value="${b}" ${bar===b?'selected':''}>${b} ${unit()}</option>`).join('')}</select></label>
+   <label class="cpchk" style="margin:0"><input type="checkbox" data-wuc ${col?'checked':''}> Collars (${lb?'5 lb':'2.5 kg'} each)</label>
+   <label class="bdr">Last jump up to <select data-wum>${(lb?[20,30,40]:[10,15,20]).map(v=>`<option value="${v}" ${(num(st.maxLast)||(lb?30:15))===v?'selected':''}>${v} ${unit()}</option>`).join('')}</select></label></div>
+   <details class="wuf" ${Object.values(st.fixed).some(v=>String(v).trim())?'open':''}><summary class="small"><b>My fixed warm-up sets</b></summary>
+    <p class="vtip">Always start with these weights, then it fills in the rest up to your top set. Leave empty for automatic.</p>
+    ${LIFTS.map(([k,n])=>`<label class="vl">${n} (${unit()})<input data-wuf="${k}" inputmode="decimal" value="${esc(st.fixed[k]||'')}" placeholder="e.g. ${k==='bench'?(lb?'135, 185, 225':'70, 100, 120'):(lb?'135, 225, 315':'70, 120, 170')}"></label>`).join('')}</details></div>`}
+
 /* ---------- program state ---------- */
 const blk=bi=>U.blocks[bi];
 const own=bi=>U.blocks[bi];
@@ -383,6 +439,7 @@ function cpBox(W){if(W.days.length<2)return'';const DW=typeof DOWS!=='undefined'
    <label class="vl">Its current exercises<select id="cpmode"><option value="replace">Replace them</option><option value="add">Keep them and add these after</option></select></label></div>
    <label class="cpchk"><input type="checkbox" id="cplater"> Also do this in the later weeks of this block</label>
    <div class="row" style="margin-top:8px"><button class="solid" id="cpgo">Copy day</button></div></section>`}
+function drawWu(){const e=$('#wulist');if(e)e.innerHTML=wuHTML(ui.wuW,ui.wuR||'3',ui.wuLift||'squat','calc');const p=$('#wupanel');if(p){const q=p.querySelector('.wus');if(q)q.outerHTML=wuSettings()}}
 function bdEditor(r,B,showPct){
   const R=r.calc;if(!R||R.k!=='ref'||R.part!=='wt')return'';const top=findRow(B,R.ref);if(!top)return'';
   const canAuto=rpeOf(top.rpe)!=null||num(top.act)!=null,m=R.mode||'',g=bdS();
@@ -415,8 +472,8 @@ function card(r,i,B,D){
      (r.note?`<p class="note">${esc(r.note)}</p>`:'');
   return `<div class="card ${r.done?'is-done':''}${ss?' ssg'+(ss.pos<ss.n?' ssmid':''):''}" ${c} data-id="${esc(r.id)}">
    ${ss?`<div class="sstag">Superset ${ss.L} · ${ss.L}${ss.pos}${ss.pos===1?` · alternate with ${esc(ss.m.slice(1).map(x=>x.name).join(', '))}`:''}</div>`:''}
-   <div class="ctop"><h3>${esc(r.name)}${(()=>{const ro=roleOf(r,B);return ro?` <span class="role role-${ro}${r.role?'':' auto'}">${ROLES[ro]}</span>`:''})()}</h3>${!r.acc&&liftOf(r.name)?`<button class="vbtn" data-vid="${esc(r.id)}">Video RPE</button>`:''}<button class="chk" data-done aria-pressed="${!!r.done}" aria-label="Mark done">✓</button></div>
-   <div class="tgt"><span class="big" data-o="t"></span><span class="lab" data-o="l"></span><span class="pl" data-o="p"></span><button class="e1" data-o="e" hidden></button></div><p class="sgl" data-o="s" hidden></p>
+   <div class="ctop"><h3>${esc(r.name)}${(()=>{const ro=roleOf(r,B);return ro?` <span class="role role-${ro}${r.role?'':' auto'}">${ROLES[ro]}</span>`:''})()}</h3>${!r.acc&&liftOf(r.name)&&['top','work'].includes(roleOf(r,B))?`<button class="vbtn" data-wu="${esc(r.id)}" aria-expanded="${ui.wu===r.id}">Warm-up</button>`:''}${!r.acc&&liftOf(r.name)?`<button class="vbtn" data-vid="${esc(r.id)}">Video RPE</button>`:''}<button class="chk" data-done aria-pressed="${!!r.done}" aria-label="Mark done">✓</button></div>
+   <div class="tgt"><span class="big" data-o="t"></span><span class="lab" data-o="l"></span><span class="pl" data-o="p"></span><button class="e1" data-o="e" hidden></button></div><p class="sgl" data-o="s" hidden></p>${ui.wu===r.id?`<div class="wubox"><div class="row"><b style="flex:1">Warm-up for this set</b><button class="linkbtn" data-wu="${esc(r.id)}">Close</button></div>${wuSettings()}<div data-o="wu"></div></div>`:''}
    <div class="fields">
     <label>Sets<input data-k="sets" value="${esc(setsOf(r,B))}" ${r.setsRule?'data-auto':''}></label>
     <label>Reps<input data-k="reps" value="${esc(r.reps)}"></label>
@@ -442,6 +499,7 @@ function refresh(){
     const ew=effW(r,B),wInput=el.querySelector('[data-k=wt]');wInput.placeholder=ew?fmt(ew):'';
     const sE=el.querySelector('[data-o=sets]'),nS=setCount(setsOf(r,B)),sd=Math.min(r.sd||0,nS);
     const sKey=nS+':'+sd;if(sE.dataset.k!==sKey){sE.dataset.k=sKey;sE.innerHTML=nS>=2?`<span class="slab">${sd>=nS?'All sets done':`Set ${sd+1} of ${nS}`}</span><div class="sbub">${range(nS).map(i=>`<button data-set="${i+1}" class="${i<sd?'on':i===sd?'next':''}" aria-pressed="${i<sd}" aria-label="Set ${i+1}">${i+1}</button>`).join('')}</div>`:''}
+    const wuE=el.querySelector('[data-o=wu]');if(wuE){const tw=num(r.wt)??effW(r,B),k=r.id+':'+tw+':'+r.reps+':'+JSON.stringify(wuS());if(wuE.dataset.k!==k){wuE.dataset.k=k;wuE.innerHTML=wuHTML(tw,r.reps,liftOf(r.name),r.id)}}
     const sgE=el.querySelector('[data-o=s]'),sg=!num(r.wt)&&!r.calc?sugg(r,ui.bi):null;sgE.hidden=!sg;
     if(sg){const p=sg.p;sgE.textContent=sg.same?`Suggested ${fmt(sg.w)} ${unit()} · same as last week (${fmt(num(p.wt))} × ${p.reps}, no RPE logged)`:
       `Suggested ${fmt(sg.w)} ${unit()} · last week ${fmt(num(p.wt))} × ${p.reps} @ ${fmt(num(p.act))} → ${r.reps} @ ${fmt(Math.round(sg.tr*100)/100)} today`}
@@ -466,6 +524,11 @@ function renderCalc(){
     <button class="solid" id="settm">Use as training max for ${esc(nB()?blk(ui.bi).name:'this block')}</button>
   </div><div class="res"><div class="sub">Estimated 1RM</div><div class="big" id="e1">—</div><div class="sub" id="e1s"></div><div class="bd" id="bd"></div></div></div>
   <section class="panel"><h3>Load chart</h3><p style="margin:4px 0 10px;color:var(--mute);font-size:14px">Every weight at every RPE and rep count from that estimate, rounded to 2.5 kg.</p><div class="scroll" id="chart"></div></section>
+  <section class="panel" id="wupanel"><h3>Warm-up planner</h3><p class="vtip">Type a top set to see how to warm up for it. Main lifts also have a Warm-up button on their card in Train.</p>
+   <div class="fgrid"><label class="vl">Lift<select id="wul">${LIFTS.map(([k,n])=>`<option value="${k}" ${k===(ui.wuLift||'squat')?'selected':''}>${n}</option>`).join('')}</select></label>
+    <label class="vl">Top set weight (${unit()})<input id="wuw" inputmode="decimal" value="${esc(ui.wuW||'')}"></label>
+    <label class="vl">Top set reps<input id="wurp" inputmode="numeric" value="${esc(ui.wuR||'3')}"></label></div>
+   ${wuSettings()}<div id="wulist">${wuHTML(ui.wuW,ui.wuR||'3',ui.wuLift||'squat','calc')}</div></section>
   ${modelPanel()}<section class="panel"><details><summary><b>Edit chart percentages</b></summary><p style="color:var(--mute);font-size:14px">These are the chart’s percentages of 1RM for each RPE and rep count. Change any cell and every target in the program updates.</p>
    <div class="scroll"><table class="pt"><thead><tr><th>RPE</th>${[1,2,3,4,5,6,7,8,9,10].map(n=>`<th>${n}</th>`).join('')}</tr></thead><tbody>
    ${RPES.map((rp,i)=>`<tr><td>${rp}</td>${T[i].map((v,j)=>`<td><input data-pi="${i}" data-pj="${j}" inputmode="decimal" value="${(v*100).toFixed(1)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
@@ -933,6 +996,9 @@ document.addEventListener('click',e=>{
   if(t.id==='today'){Object.assign(ui,today());render();return}
   if(t.id==='edit'){ui.edit=!ui.edit;render();return}
   const D=()=>own(ui.bi).weeks[ui.wi].days[ui.di];
+  if(t.dataset.wu!=null&&t.dataset.wu!==''){ui.wu=ui.wu===t.dataset.wu?null:t.dataset.wu;render();return}
+  if(t.dataset.wus){wuS().style=t.dataset.wus;touch('settings');ui.tab==='calc'?drawWu():render();return}
+  if(t.dataset.wut){const k=t.dataset.wut,i=+t.dataset.i;ui.wuDone=ui.wuDone||{};const a=ui.wuDone[k]=ui.wuDone[k]||[];const j=a.indexOf(i);j<0?a.push(i):a.splice(j,1);t.classList.toggle('on',j<0);t.setAttribute('aria-pressed',j<0);return}
   if(t.dataset.set){const card=t.closest('.card'),r=D().rows.find(x=>x.id===card.dataset.id);if(!r)return;const k=+t.dataset.set,n=setCount(setsOf(r,blk(ui.bi)));
     const before=r.sd||0;r.sd=before>=k?k-1:k;const was=!!r.done;r.done=r.sd>=n;touch('b'+ui.bi);card.classList.toggle('is-done',r.done);card.querySelector('[data-done]').setAttribute('aria-pressed',r.done);refresh();
     if(r.done!==was)updDayTabs();
@@ -1007,6 +1073,9 @@ document.addEventListener('input',e=>{
   if(t.dataset.rk){const card=t.closest('.card'),r=own(ui.bi).weeks[ui.wi].days[ui.di].rows.find(x=>x.id===card.dataset.id);if(!r)return;
     const before=ruleType(r);readRule(card,r);touch('b'+ui.bi);if(t.dataset.rk==='type'||ruleType(r)!==before)render();else refresh();return}
   if(t.dataset.tm){own(ui.bi).tm[t.dataset.tm]=num(t.value)??t.value;touch('b'+ui.bi);refresh();return}
+  if(t.hasAttribute&&(t.hasAttribute('data-wub')||t.hasAttribute('data-wuc')||t.hasAttribute('data-wum'))){const st=wuS();if(t.hasAttribute('data-wub'))st.bar=t.value;else if(t.hasAttribute('data-wum'))st.maxLast=num(t.value);else st.collars=t.checked;touch('settings');ui.tab==='calc'?drawWu():refresh();return}
+  if(t.dataset.wuf){wuS().fixed[t.dataset.wuf]=t.value;touch('settings');if(ui.tab==='calc'){const e=$('#wulist');if(e)e.innerHTML=wuHTML(ui.wuW,ui.wuR||'3',ui.wuLift||'squat','calc')}else refresh();return}
+  if(['wuw','wurp','wul'].includes(t.id)){ui.wuW=$('#wuw').value;ui.wuR=$('#wurp').value;ui.wuLift=$('#wul').value;persist();drawWu();return}
   if(t.dataset.bdg){const g=bdS();if(t.dataset.bdg==='auto'){g.auto=t.checked;touch('settings');render();return}const v=num(t.value);if(v>=5&&v<=10){g.rpe=v;touch('settings');refresh()}return}
   if(t.dataset.bd){const card=t.closest('.card'),r=own(ui.bi).weeks[ui.wi].days[ui.di].rows.find(x=>x.id===card.dataset.id);if(!r||!r.calc)return;const R=r.calc,k=t.dataset.bd;
     if(k==='mode'){if(t.value)R.mode=t.value;else delete R.mode;touch('b'+ui.bi);render();return}
@@ -1033,7 +1102,7 @@ document.addEventListener('change',e=>{if(e.target.id==='ul'&&e.target.files&&e.
   booted=true;header();render();
 })();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-const APP_VERSION='2026-12-05a';
+const APP_VERSION='2026-12-05e';
 (()=>{
   if(typeof location==='undefined'||typeof fetch!=='function'||window.claude||!/^https?:$/.test(location.protocol))return;
   let shown=false;
