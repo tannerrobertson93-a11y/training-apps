@@ -195,6 +195,8 @@ nav.tabs button{min-height:52px;font-size:14px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 .updbar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:100;display:flex;align-items:center;gap:12px;background:#15171b;color:#fff;border-radius:12px;padding:8px 8px 8px 14px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:15px;max-width:calc(100vw - 20px)}
 .updbar button{border:0;background:#ff5a1f;color:#fff;font-weight:700;border-radius:9px;min-height:40px;padding:0 14px;white-space:nowrap}
+.updbox .btn,.updbox .ghost{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;min-height:44px;font-weight:600}
+.updbox .go{background:#ff5a1f;border-color:#ff5a1f;color:#fff;margin-left:6px}.updres{color:var(--mute)}
 </style>
 </head>
 <body>
@@ -666,6 +668,7 @@ function renderData(){
    <button class="solid" id="share">Copy program to share</button>
    <p><textarea class="bk" id="rest" placeholder="Paste a shared program or a backup here"></textarea></p><button class="ghost" id="restore">Load what’s pasted</button></section>
   <section class="panel"><h3>Backup as text</h3><p class="vtip" style="margin:4px 0 10px">If downloads don’t work here, copy everything as text and paste it into a note. Paste it in the box above to restore.</p><button class="ghost" id="copy">Copy full backup</button></section>
+  ${updBox()}
   <section class="panel"><h3>Start over</h3><p class="vtip" style="margin:4px 0 10px">Deletes this program and its logs from this browser and opens the setup screen. Copy a backup first if you might want it back.</p><button class="ghost danger" id="wipe">Delete program and start over</button></section>`;
 }
 /* ---------- bar speed from video ---------- */
@@ -1102,17 +1105,24 @@ document.addEventListener('change',e=>{if(e.target.id==='ul'&&e.target.files&&e.
   booted=true;header();render();
 })();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-const APP_VERSION='2026-12-05e';
-(()=>{
-  if(typeof location==='undefined'||typeof fetch!=='function'||window.claude||!/^https?:$/.test(location.protocol))return;
-  let shown=false;
-  const show=v=>{if(shown)return;shown=true;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
-    d.innerHTML='<span>A new version of this app is ready.</span><button type="button">Update now</button>';
-    d.querySelector('button').addEventListener('click',()=>{d.querySelector('button').textContent='Updating…';setTimeout(()=>location.replace(location.pathname+'?v='+encodeURIComponent(v)),400)});
-    document.body.appendChild(d)};
-  const check=()=>{if(shown)return;fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const APP_VERSION='([^']+)'/);if(m&&m[1]!==APP_VERSION)show(m[1])}).catch(()=>{})};
-  setTimeout(check,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
-})();
+var APP_VERSION='2026-12-05f';
+function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
+function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
+function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
+  d.innerHTML='<span>A new version of this app is ready.</span><button type="button" data-updgo>Update now</button>';d.querySelector('button').addEventListener('click',()=>updGo(v));document.body.appendChild(d)}
+function updCheck(){if(!updStandalone())return Promise.resolve(null);
+  return fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():Promise.reject()).then(t=>{const m=t.match(/var APP_VERSION='([^']+)'/)||t.match(/const APP_VERSION='([^']+)'/);const latest=m?m[1]:null;if(latest&&latest!==APP_VERSION)updBar(latest);return latest})}
+function updBox(){if(!updStandalone())return'';return `<section class="panel updbox"><h3>App version</h3><p style="margin:4px 0 8px;font-size:14px">You’re on version <b>${APP_VERSION||''}</b>.</p>
+  <div class="row"><button class="btn ghost" type="button" data-updcheck>Check for updates</button><span class="updres" style="font-size:14px"></span></div></section>`}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-updcheck],[data-updgo2]');if(!b)return;
+  const res=b.parentNode.querySelector('.updres');
+  if(b.hasAttribute('data-updgo2')){updGo(b.dataset.updgo2);return}
+  if(res)res.textContent='Checking…';
+  updCheck().then(latest=>{if(!res)return;if(!latest){res.textContent='Couldn’t check. Are you online?';return}
+    if(latest===APP_VERSION){res.textContent='You’re on the latest version.';return}
+    res.innerHTML='Version '+latest.replace(/[^0-9a-z.-]/gi,'')+' is ready. <button class="btn go" type="button" data-updgo2="'+latest.replace(/[^0-9a-z.-]/gi,'')+'">Update now</button>'},()=>{if(res)res.textContent='Couldn’t check. Are you online?'})});
+if(updStandalone()){setTimeout(()=>updCheck().catch(()=>{}),1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck().catch(()=>{})})}
+
 
 }
 </script>
