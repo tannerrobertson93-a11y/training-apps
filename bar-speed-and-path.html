@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bar Speed & Path</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a coach's slow-motion replay — quick, exact, no fuss.
+   IDEA: the side-on video breakdown: the plate, its traced path, and the speed of every rep.
+   PICTURE: the clip itself with the bar path drawn over it, rep speeds as bars beside it.
+   COLOUR and TYPE: iron black and chalk white with calibrated-plate red, blue and yellow; Barlow Condensed numbers.
+   LAYOUT: one column: choose a clip, mark the plate, results, then saved lifts. */
+
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f3f1,#0d0e10);--card:light-dark(#fff,#17191c);--ink:light-dark(#111214,#eeeeea);--mute:light-dark(#62656b,#9a9da3);
+--line:light-dark(#dedfdc,#2a2d31);--soft:light-dark(#ececea,#202327);--iron:light-dark(#111214,#eeeeea);--on-iron:light-dark(#fff,#111214);
+--sq:#d7261e;--bp:#1f5fd6;--dl:#e8b400;--ok:light-dark(#11804a,#3cc07a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:.01em}
+h1{font-size:34px;line-height:1.05;margin:0}h2{font-size:24px;margin:0 0 10px}h3{font-size:19px;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--bp);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,12px) 96px}
+header.top{background:var(--iron);color:var(--on-iron);padding:18px max(4vw,12px) 14px}
+header.top .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:end}
+.sub{font-size:14px;opacity:.75}
+.count{text-align:right}.count b{font:700 40px/1 "Barlow Condensed",sans-serif;display:block}
+.bar{grid-column:1/-1;display:flex;height:12px;border-radius:3px;overflow:hidden;margin-top:6px}
+.bar i{display:block}
+.legend{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--c)}
+nav.tabs[hidden]{display:none}nav.tabs{position:sticky;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);position:fixed;left:0;right:0;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{border:0;background:none;padding:12px 4px;min-height:56px;font:600 15px Barlow;color:var(--mute)}
+nav.tabs button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(--sq)}
+.sel{position:sticky;top:0;z-index:4;background:var(--bg);padding:10px 0 8px;border-bottom:1px solid var(--line)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;min-height:40px;font-weight:600;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--iron);color:var(--on-iron);border-color:var(--iron)}
+.chips button small{display:block;font-size:12px;font-weight:500;opacity:.7;line-height:1.1}
+.days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.days button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 4px;min-height:52px;font-weight:600}
+.days button[aria-pressed=true]{background:var(--iron);color:var(--on-iron)}
+.days button.done::after{content:" ✓";color:var(--ok)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sp{flex:1}
+.ghost{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;min-height:44px;font-weight:600}
+.solid{border:0;background:var(--iron);color:var(--on-iron);border-radius:8px;padding:8px 14px;min-height:44px;font-weight:600}
+.dayhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:18px 0 10px}
+.dayhead .meta{color:var(--mute);font-size:14px}.dbtn{display:flex;gap:8px}.dbtn .ghost{white-space:nowrap}
+.tm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.tm label{display:flex;flex-direction:column;justify-content:flex-end;gap:3px;font-size:13px;color:var(--mute);line-height:1.2}
+.tm input{width:100%;border:1px solid var(--line);border-left:5px solid var(--c);background:var(--card);border-radius:8px;padding:8px;font:600 18px "Barlow Condensed";min-height:44px}
+.grp{font:600 14px Barlow;color:var(--mute);margin:20px 0 8px;display:flex;align-items:center;gap:10px}
+.grp::after{content:"";flex:1;height:1px;background:var(--line)}
+.card{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c,var(--line));border-radius:10px;padding:12px 12px 12px 14px;margin-bottom:10px}
+.card.is-done{opacity:.72}
+.ctop{display:flex;gap:10px;align-items:flex-start}
+.ctop h3{flex:1;padding-top:2px}
+.chk{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:none;font-size:20px;color:transparent}
+.chk[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.tgt{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 8px}
+.tgt .big{font:700 30px/1.05 "Barlow Condensed";white-space:nowrap}
+.tgt .lab{font-size:13px;color:var(--mute)}
+.sgl{font-size:14px;margin:-4px 0 8px;font-weight:600;color:var(--ok)}
+.sets:empty{display:none}.sets{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.slab{font:600 14px Barlow;color:var(--mute);min-width:84px}
+.sbub{display:flex;flex-wrap:wrap;gap:6px}
+.sbub button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--bg);font:700 17px "Barlow Condensed";color:var(--mute)}
+.sbub button.next{border-color:var(--c,var(--ink));color:var(--ink)}
+.sbub button.on{background:var(--c,var(--ok));border-color:var(--c,var(--ok));color:#fff}
+.card[style*="--dl"] .sbub button.on{color:#111}
+.pl{font-size:13px;color:var(--mute);white-space:nowrap}
+.e1{border:0;background:var(--soft);border-radius:6px;padding:2px 8px;font:600 14px Barlow;white-space:nowrap;min-height:28px}
+.fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.fields label{font-size:12px;color:var(--mute);display:block}
+.fields input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:7px 6px;font-size:16px;min-height:42px}
+.fields .w{grid-column:span 1}
+.fields input.log{font-weight:600}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0;white-space:pre-wrap}
+.edit{display:grid;gap:6px;margin-top:8px}
+.edit input,.edit textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:8px;font-size:16px}
+.edit .row button{min-height:40px}
+.danger{color:var(--sq)}
+.adds{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.vol{font:600 15px Barlow;color:var(--mute)}
+.comp{background:var(--iron);color:var(--on-iron);border-radius:12px;padding:20px}
+.comp .big{font:700 52px/1 "Barlow Condensed"}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
+.calc .in{display:grid;gap:10px}
+.calc label{font-size:13px;color:var(--mute);display:block}
+.calc input,.calc select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px;font:600 20px "Barlow Condensed";min-height:46px}
+.res{background:var(--iron);color:var(--on-iron);border-radius:12px;padding:18px}
+.res .big{font:700 clamp(48px,12vw,72px)/1 "Barlow Condensed"}
+.bd{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.bd span{background:color-mix(in srgb,var(--on-iron) 14%,transparent);border-radius:6px;padding:4px 8px;font-size:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:600;color:var(--mute)}
+td.bk{background:color-mix(in srgb,var(--bp) 12%,transparent)}
+td.hit{background:var(--iron);color:var(--on-iron);font-weight:700}
+.pt input{width:62px;border:1px solid var(--line);background:var(--bg);border-radius:5px;padding:4px;text-align:right;font-size:14px}
+section.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
+.tg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tg div{border-left:5px solid var(--c);padding:4px 10px}.tg b{font:700 30px/1 "Barlow Condensed";display:block}.tg small{color:var(--mute)}
+.gl li{margin:4px 0}.gl{padding-left:18px;margin:6px 0 14px}
+textarea.bk{width:100%;min-height:120px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;font-size:14px}
+.status{font-size:13px;opacity:.75;grid-column:1/-1}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--iron);color:var(--on-iron);padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.empty{color:var(--mute);padding:20px 0}
+.sm{display:none}
+@media(max-width:600px){h1{font-size:26px}.count b{font-size:30px}header.top{padding-top:14px}
+.lg{display:none}.sm{display:inline}.tm{gap:6px}.tm input{font-size:18px;padding:6px 8px}
+.fields{grid-template-columns:repeat(6,minmax(0,1fr))}.fields label{grid-column:span 2}.fields .w,.fields .a{grid-column:span 3}
+.card{padding:10px 10px 10px 12px}.tgt .big{font-size:26px}.ctop h3{font-size:18px}
+.sel{padding:8px 0 6px}.chips button{padding:4px 10px;min-height:38px;font-size:14px}.chips button small{font-size:11px}
+.days button{min-height:46px;padding:4px 2px;font-size:15px}
+.dayhead{margin:14px 0 8px}.dayhead h2{font-size:21px;width:100%}.dayhead .sp{display:none}.dbtn{width:100%;margin-top:4px}.dbtn .ghost{flex:1;padding:8px}.dbtn #today{flex:0 0 32%}
+nav.tabs button{min-height:52px;font-size:14px}
+.calc{grid-template-columns:minmax(0,1fr)}.tg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.vbtn{flex:none;border:1px solid var(--line);background:none;border-radius:8px;padding:0 10px;min-height:44px;font-weight:600;font-size:14px;white-space:nowrap}
+.vrow{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.vlab{font-size:13px;color:var(--mute);margin-bottom:6px}.vlab b{color:var(--ink)}
+.vbars{display:flex;gap:6px;align-items:flex-end;overflow-x:auto;padding-bottom:2px}
+.vb{min-width:38px}
+.vb{flex:1 1 0;max-width:64px;text-align:center}
+.vb span{display:block;font:600 15px "Barlow Condensed";white-space:nowrap}
+.vb .vt{height:48px;display:flex;align-items:flex-end;background:var(--soft);border-radius:4px;overflow:hidden}
+.vb i{display:block;width:100%;background:color-mix(in srgb,var(--vc) 55%,transparent)}
+.vb.last i{background:var(--vc)}
+.vflex{display:flex;gap:14px;align-items:flex-end}.vflex .vbars{flex:1}
+.vpath{flex:none;background:var(--soft);border-radius:6px}
+#vpath{display:block;max-width:100%;max-height:60vh;width:auto;height:auto;margin:8px auto;border-radius:8px;background:#000}
+.vb.out{opacity:.45}.vb.out span{text-decoration:line-through}
+.vb small{display:block;font-size:11px;color:var(--mute);white-space:nowrap}
+.vm{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:max(14px,env(safe-area-inset-top)) max(4vw,12px) 48px}
+.vm[hidden]{display:none}
+.vbox{max-width:760px;margin:0 auto}
+.vhead{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px}.vsub{font-size:14px;color:var(--mute)}
+.filebtn{position:relative;display:flex;align-items:center;justify-content:center;width:100%;margin:12px 0;cursor:pointer}
+.filebtn input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+#vc{display:block;max-width:100%;max-height:55vh;width:auto;height:auto;margin:8px auto;border-radius:8px;background:#000;touch-action:manipulation;cursor:crosshair}
+.vtip{font-size:14px;color:var(--mute);margin:6px 0}
+.warn{background:color-mix(in srgb,var(--dl) 22%,transparent);border-radius:8px;padding:10px 12px;font-size:15px}
+.vl{display:block;font-size:14px;color:var(--mute);margin-top:12px}
+.vl input[type=range]{width:100%;min-height:36px}
+.vl input:not([type=range]){display:block;width:100%;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px;font:600 20px "Barlow Condensed";min-height:46px;color:var(--ink)}
+.vact{margin-top:12px}
+.prog{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:var(--sq);width:0}
+.vhid{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none}
+.thumb{position:fixed;right:12px;bottom:12px;width:110px;border-radius:6px;z-index:21;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.manv{width:100%;max-height:50vh;background:#000;border-radius:8px;display:block}
+.vchart{width:100%;height:140px;display:block;color:var(--ink)}
+.rep{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 10px;min-height:40px;font-weight:600}
+.rep[aria-pressed=false]{text-decoration:line-through;opacity:.5}
+.mrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 0;border-top:1px solid var(--line)}.mrow>div{flex:1 1 160px}
+.sct{max-width:100%;height:auto}
+@media(max-width:600px){.ctop{flex-wrap:wrap}.ctop h3{flex:1 1 60%}.vact .sp{display:none}.vact button{flex:1 1 40%}}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.vl select,.fgrid select{display:block;width:100%;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px;font-size:16px;min-height:46px;color:var(--ink)}
+.dows{display:flex;flex-wrap:wrap;gap:8px 16px}.dows label{display:flex;align-items:center;gap:6px;min-height:40px}.dows input{width:20px;height:20px}
+.blk{border-top:1px solid var(--line);padding:12px 0}.bn{flex:1 1 200px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;font:700 20px "Barlow Condensed";min-height:44px;color:var(--ink)}
+.dlist{display:grid;gap:6px;margin-top:8px}.drow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px}
+.drow input,.drow select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;font-size:16px;min-height:44px;color:var(--ink)}
+.rule{border:1px solid var(--line);border-radius:8px;padding:4px 10px 10px;background:var(--bg)}
+.rule .vl{margin-top:8px}
+@media(max-width:600px){.fgrid{grid-template-columns:minmax(0,1fr)}.drow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.drow button{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+:root{--oth:#18a39a}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--vc,var(--ink));border-radius:10px;padding:10px 12px}
+.stat small{display:block;font-size:13px;color:var(--mute)}.stat b{font:700 30px/1.05 "Barlow Condensed";white-space:nowrap}
+.hist{display:grid;gap:10px}
+.hcard{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--vc);border-radius:10px;padding:12px}
+.hcard h3{font-size:19px}.hmeta{font-size:13px;color:var(--mute);margin:2px 0 8px}
+.intro{color:var(--mute);margin:6px 0 0}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in"><div><h1>Bar Speed &amp; Path</h1><div class="sub">Rep-by-rep bar speed and bar path from any lifting video</div></div></div></header>
+<main class="wrap" style="padding-top:18px"><div class="vbox" id="vbox"></div></main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const s=String(v??'').trim();return /^\d+(\.\d+)?$/.test(s)?parseFloat(s):null};
+const fmt=x=>x==null||!isFinite(x)?'—':(Math.round(x*100)/100).toString();
+const LIFTS=[['squat','Squat','--sq'],['bench','Bench','--bp'],['deadlift','Deadlift','--dl'],['other','Other lift','--oth']];
+const LNAME=l=>(LIFTS.find(x=>x[0]===l)||LIFTS[3])[1];
+const LCOL=l=>(LIFTS.find(x=>x[0]===l)||LIFTS[3])[2];
+const LS='bar-tracker-v1';
+let store={hist:[],lift:'squat',view:'side'};
+try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s)store={...store,...s}}catch(e){}
+let saveWarned=false;
+function persist(){try{localStorage.setItem(LS,JSON.stringify(store));saveWarned=false}catch(e){if(!saveWarned){saveWarned=true;toast('This browser isn’t saving (private mode or storage full)')}}}
+let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1800)}
+const ui={vview:store.view};
+const dlCap=window.claude&&window.claude.use?Promise.resolve(window.claude.use('downloads')).catch(()=>null):null;
+function saveFile(name,data,msg){
+  const plain=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast(msg)}catch(e){toast('Saving files is blocked here')}};
+  if(dlCap)dlCap.then(d=>d?d.save({filename:name,data}).then(()=>toast(msg),e=>{if(!e||e.code!=='declined')toast('Couldn’t save the file here')}):plain(),plain);else plain();
+}
+const VIEWS={side:'Side',angle:'Angled',front:'Front'};
+const VHELP={side:'Camera side-on, level with the bar. Best for both speed and bar path.',
+  angle:'Camera at an angle to you. Up to about 45° works best. Speed stays accurate and drift is corrected for the angle.',
+  front:'Camera facing you. Speed works fully; the path shows side-to-side movement only.'};
+const TAPS={side:['Tap the top edge of the plate.','Now tap the bottom edge of the plate.'],
+  angle:['Tap the top edge of the plate.','Now tap the bottom edge.','Now tap the left edge of the plate, where the oval is widest.','Now tap the right edge.'],
+  front:['Tap the top of the plate (you’ll see it edge-on).','Now tap the bottom of the plate.']};
+let V=null;
+const vbox=()=>$('#vbox');
+function seek(t){return new Promise(res=>{const v=V.vid;let done=false;const f=()=>{if(done)return;done=true;v.removeEventListener('seeked',f);res()};
+  v.addEventListener('seeked',f);setTimeout(f,3000);v.currentTime=Math.max(0,Math.min(t,v.duration-0.02))})}
+function hideVid(){const v=V.vid;v.pause();v.controls=false;v.className='vhid';document.body.appendChild(v)}
+async function vLoad(f){
+  vbox().innerHTML=vHead('Opening video…')+'<p class="empty">Loading the clip…</p>';
+  try{
+    if(V.vid)V.vid.remove();if(V.url)URL.revokeObjectURL(V.url);
+    const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.preload='auto';
+    V.url=URL.createObjectURL(f);v.src=V.url;V.vid=v;hideVid();
+    await new Promise((res,rej)=>{v.addEventListener('loadedmetadata',res,{once:true});v.addEventListener('error',rej,{once:true});setTimeout(()=>rej(new Error('timeout')),20000)});
+    try{await v.play();v.pause()}catch(e){}
+    await seek(0.05);
+    if(!v.videoWidth||!isFinite(v.duration))throw new Error('size');
+    V.taps=[];V.start=0;V.marks=[];vMark();
+  }catch(e){if(V)vPick('That video couldn’t be opened here. Try a shorter clip saved as MP4 or MOV.')}
+}
+function vMark(msg){
+  const v=V.vid;hideVid();V.manual=false;
+  vbox().innerHTML=vHead('Mark the plate')+`<div class="vl" style="margin-top:4px">Camera view</div><div class="chips" style="margin-top:4px">${Object.entries(VIEWS).map(([k,n])=>`<button data-view="${k}" aria-pressed="${V.view===k}">${n}</button>`).join('')}</div>
+  <p class="vtip">${VHELP[V.view]}</p><p class="vtip" id="vtip" style="color:var(--ink);font-weight:600"></p><canvas id="vc"></canvas>
+  <label class="vl">Start tracking from <b id="vst">${V.start.toFixed(1)} s</b><input type="range" id="vs" min="0" max="${Math.max(0,v.duration-0.5).toFixed(2)}" step="0.05" value="${V.start}"></label>
+  <label class="vl">Plate diameter (cm) <input id="vp" inputmode="decimal" value="${V.plate}"></label>
+  <div class="row vact"><button class="ghost" id="vback">Other video</button><button class="ghost" id="vman">Mark reps by hand</button><span class="sp"></span><button class="solid" id="vgo">Analyse set</button></div>`;
+  const c=$('#vc'),sc=Math.min(1,720/v.videoWidth);c.width=Math.round(v.videoWidth*sc);c.height=Math.round(v.videoHeight*sc);V.sc=sc;
+  c.addEventListener('pointerdown',e=>{const r=c.getBoundingClientRect();
+    V.taps.length>=TAPS[V.view].length&&(V.taps=[]);V.taps.push({x:(e.clientX-r.left)/r.width*c.width/sc,y:(e.clientY-r.top)/r.height*c.height/sc});vDraw()});
+  seek(V.start).then(()=>{vDraw();if(msg&&$('#vtip'))$('#vtip').textContent=msg});
+}
+function vDraw(pos){
+  const c=$('#vc');if(!c||!V)return;const g=c.getContext('2d'),sc=V.sc;g.drawImage(V.vid,0,0,c.width,c.height);
+  g.lineWidth=3;g.strokeStyle=g.fillStyle='#ffd400';
+  if(!pos){for(const t of V.taps){g.beginPath();g.arc(t.x*sc,t.y*sc,6,0,7);g.fill()}
+    if(V.taps.length>=2){const[a,b]=V.taps,dv=Math.hypot(a.x-b.x,a.y-b.y),cx=(a.x+b.x)/2*sc,cy=(a.y+b.y)/2*sc,rot=Math.atan2(a.y-b.y,a.x-b.x)+Math.PI/2;
+      g.beginPath();g.moveTo(a.x*sc,a.y*sc);g.lineTo(b.x*sc,b.y*sc);g.stroke();
+      if(V.view==='side'){g.beginPath();g.arc(cx,cy,dv/2*sc,0,7);g.stroke()}
+      if(V.view==='angle'&&V.taps.length===4){const ax=plateAxis();g.beginPath();g.ellipse(cx,cy,Math.max(2,ax.cos*dv/2*sc),dv/2*sc,rot,0,7);g.stroke()}}}
+  else{g.strokeStyle='#ff3b30';g.beginPath();g.arc(pos.x*sc,pos.y*sc,pos.r*sc,0,7);g.stroke()}
+  const need=TAPS[V.view].length,tip=$('#vtip');
+  if(tip)tip.textContent=V.taps.length<need?TAPS[V.view][V.taps.length]:(V.view==='angle'?`Plate marked · camera about ${Math.round(Math.acos(plateAxis().cos)*180/Math.PI)}° from side-on. Tap again to redo it, or analyse the set.`:'Plate marked. Tap again to redo it, or analyse the set.');
+  const go=$('#vgo');if(go)go.disabled=V.taps.length<need;
+}
+function plateAxis(){
+  const[a,b,l,rr]=V.taps,dv=Math.hypot(a.x-b.x,a.y-b.y)||1,ux=(a.x-b.x)/dv,uy=(a.y-b.y)/dv,wx=-uy,wy=ux;
+  let cos=1;if(V.view==='angle'&&l&&rr)cos=Math.max(0.05,Math.min(1,Math.abs((rr.x-l.x)*wx+(rr.y-l.y)*wy)/dv));
+  return{ux,uy,wx,wy,cos,dv};
+}
+async function vAnalyse(){
+  const v=V.vid,[a,b]=V.taps,dv=Math.hypot(a.x-b.x,a.y-b.y);if(dv<8||V.taps.length<TAPS[V.view].length)return;V.axis=plateAxis();
+  V.plate=num($('#vp').value)||45;
+  vbox().innerHTML=vHead('Tracking the bar…')+`<canvas id="vc"></canvas><div class="prog"><i id="vpr"></i></div>
+   <p class="vtip" id="vmode">Keep this screen open. It plays the clip through once at half speed.</p><div id="vslot"></div><button class="ghost" id="vstop">Stop</button>`;
+  const c=$('#vc');c.width=Math.round(v.videoWidth*V.sc);c.height=Math.round(v.videoHeight*V.sc);
+  v.className='thumb';
+  const s=Math.min(1,64/dv),WW=Math.max(8,Math.round(v.videoWidth*s)),WH=Math.max(8,Math.round(v.videoHeight*s));
+  const wc=document.createElement('canvas');wc.width=WW;wc.height=WH;const wg=wc.getContext('2d',{willReadFrequently:true});
+  const d=dv*s,h=Math.max(5,Math.round(d*0.6)),st=Math.max(1,Math.round(h/14)),rx=Math.round(d*0.2)+2,ry=Math.round(d*0.35)+2;
+  const hw=V.view==='front'?Math.max(3,Math.round(d*0.18)):V.view==='angle'?Math.max(4,Math.round(h*Math.max(0.4,V.axis.cos))):h;
+  const ox=[],oy=[],rimR=d/2,rimW=V.view==='front'?0:rimR*(V.axis?Math.max(0.3,V.axis.cos):1);
+  for(let dy=-h;dy<=h;dy+=st)for(let dx=-hw;dx<=hw;dx+=st){if(rimW){const q=Math.hypot(dx/rimW,dy/rimR);if(q<0.72||q>1.25)continue}ox.push(dx);oy.push(dy)}
+  if(ox.length<20){ox.length=oy.length=0;for(let dy=-h;dy<=h;dy+=st)for(let dx=-hw;dx<=hw;dx+=st){ox.push(dx);oy.push(dy)}}
+  const n=ox.length;
+  const x0=(a.x+b.x)/2*s,y0=(a.y+b.y)/2*s;let px,py,T,track,costs,lost;
+  let cm,refN,vx,vy,lt;
+  const reset=()=>{px=x0;py=y0;T=null;track=[];costs=[];lost=0;cm=undefined;refN=0;vx=0;vy=0;lt=null};reset();
+  let RGB=null;
+  const gray=()=>{wg.drawImage(v,0,0,WW,WH);const D=RGB=wg.getImageData(0,0,WW,WH).data,G=new Float32Array(WW*WH);
+    for(let i=0,j=0;i<G.length;i++,j+=4)G[i]=D[j]*.299+D[j+1]*.587+D[j+2]*.114;return G};
+  // colour tracking: competition plates are strongly coloured, and colour doesn't change when the plate spins
+  const hsv=(r,g,b)=>{const mx=Math.max(r,g,b),mn=Math.min(r,g,b),dd=mx-mn;let hh=0;if(dd){hh=mx===r?((g-b)/dd)%6:mx===g?(b-r)/dd+2:(r-g)/dd+4;hh*=60;if(hh<0)hh+=360}return[hh,mx?dd/mx:0,mx/255]};
+  const hdist=(p,q)=>{const x=Math.abs(p-q)%360;return x>180?360-x:x};
+  const cosA=V.axis?Math.max(0.15,V.axis.cos):1,R0=d/2,RW=V.view==='front'?Math.max(2,d*0.15):R0*cosA;
+  const hbY=Math.round(d*0.8),hbX=V.view==='front'?Math.round(d*0.4):Math.round(Math.max(d*0.35,RW*1.6));
+  const initColour=(D,cx,cy)=>{const hs=[],ss=[],vs=[];
+    for(let y=Math.round(cy-R0);y<=cy+R0;y++)for(let x=Math.round(cx-RW);x<=cx+RW;x++){if(x<0||y<0||x>=WW||y>=WH)continue;
+      const q=Math.hypot((x-cx)/RW,(y-cy)/R0);if(q<0.35||q>0.85)continue;const i=(y*WW+x)*4,[hh,sa,va]=hsv(D[i],D[i+1],D[i+2]);hs.push(hh);ss.push(sa);vs.push(va)}
+    if(hs.length<20)return null;const med=a=>[...a].sort((p,q)=>p-q)[a.length>>1],mS=med(ss),mV=med(vs);if(mS<0.35||mV<0.18)return null;
+    let sx=0,sy=0;hs.forEach((hh,k)=>{if(ss[k]>=mS*0.7){sx+=Math.cos(hh*Math.PI/180);sy+=Math.sin(hh*Math.PI/180)}});
+    const hue=(Math.atan2(sy,sx)*180/Math.PI+360)%360;let near=0;hs.forEach((hh,k)=>{if(hdist(hh,hue)<20&&ss[k]>mS*0.5)near++});
+    return near>hs.length*0.5?{h:hue,s:mS,v:mV}:null};
+  const centroid=(D,cx,cy)=>{let n=0,sx=0,sy=0;const x1=Math.max(0,cx-hbX),x2=Math.min(WW-1,cx+hbX),y1=Math.max(0,cy-hbY),y2=Math.min(WH-1,cy+hbY);
+    for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++){const i=(y*WW+x)*4,[hh,sa,va]=hsv(D[i],D[i+1],D[i+2]);
+      if(sa>Math.max(0.22,cm.s*0.5)&&va>cm.v*0.35&&hdist(hh,cm.h)<22){n++;sx+=x;sy+=y}}
+    return n?{x:sx/n,y:sy/n,n}:{x:cx,y:cy,n:0}};
+  const shift=(D,ex,ey)=>{let c=centroid(D,Math.round(ex),Math.round(ey));for(let k=0;k<3&&c.n;k++){const c2=centroid(D,Math.round(c.x),Math.round(c.y));if(Math.hypot(c2.x-c.x,c2.y-c.y)<0.5){c=c2;break}c=c2}return c};
+  const cl=(x,y)=>(y<0?0:y>=WH?WH-1:y)*WW+(x<0?0:x>=WW?WW-1:x);
+  const patch=(G,cx,cy)=>{const P=new Float32Array(n);let m=0;for(let k=0;k<n;k++)m+=P[k]=G[cl(cx+ox[k],cy+oy[k])];m/=n;for(let k=0;k<n;k++)P[k]-=m;return P};
+  const idx=new Int32Array(n);
+  const cost=(G,cx,cy)=>{if(cx<0||cy<0||cx>=WW||cy>=WH)return Infinity;let m=0;for(let k=0;k<n;k++){idx[k]=cl(cx+ox[k],cy+oy[k]);m+=G[idx[k]]}m/=n;
+    let e=0;for(let k=0;k<n;k++)e+=Math.abs(G[idx[k]]-m-T[k]);return e/n};
+  const g2=c.getContext('2d');let fr=0;
+  const proc=t=>{
+    const G=gray(),dt=lt==null?0:Math.max(0,t-lt);lt=t;
+    if(cm===undefined){cm=initColour(RGB,x0,y0);const m=$('#vmode');
+      if(cm){const c0=shift(RGB,x0,y0);refN=c0.n;if(refN>10){px=c0.x;py=c0.y}else cm=null}
+      if(m)m.textContent=cm?'Following the plate’s colour, so spinning plates don’t matter. Keep this screen open; it plays at half speed.':'Following the plate’s shape (it isn’t brightly coloured). Keep this screen open; it plays at half speed.'}
+    const ex=px+vx*dt,ey=py+vy*dt;
+    if(cm){const c=shift(RGB,ex,ey);
+      if(c.n>=refN*0.3){if(dt>0){vx=0.5*vx+0.5*(c.x-px)/dt;vy=0.5*vy+0.5*(c.y-py)/dt}px=c.x;py=c.y;if(c.n<refN*0.6)lost+=0.5}
+      else{lost++;px=ex;py=ey;vx*=0.5;vy*=0.5}
+      if(c.n>refN*1.6)lost+=0.5;
+      track.push({t,x:px/s,y:py/s});draw(t);return}
+    const ix=Math.round(ex),iy=Math.round(ey);
+    if(!T){T=patch(G,ix,iy);track.push({t,x:px/s,y:py/s});return}
+    const k=Math.min(3,Math.max(1,dt/0.042)),RX=Math.round(rx*Math.min(2,k)),RY=Math.round(ry*k),cw=2*RX+1,grid=new Float32Array(cw*(2*RY+1)).fill(Infinity);let best=Infinity,bx=0,by=0;
+    for(let dy=-RY;dy<=RY;dy++)for(let dx=-RX;dx<=RX;dx++){const e=cost(G,ix+dx,iy+dy);grid[(dy+RY)*cw+dx+RX]=e;if(e<best){best=e;bx=dx;by=dy}}
+    if(!isFinite(best)){lost++;track.push({t,x:px/s,y:py/s});return}
+    const at=(dx,dy)=>Math.abs(dx)>RX||Math.abs(dy)>RY?Infinity:grid[(dy+RY)*cw+dx+RX];
+    const sub=(m,c0,p)=>{const den=m-2*c0+p;return isFinite(den)&&den>0?Math.max(-.5,Math.min(.5,(m-p)/(2*den))):0};
+    const nx=ix+bx+sub(at(bx-1,by),best,at(bx+1,by)),ny=iy+by+sub(at(bx,by-1),best,at(bx,by+1));
+    if(dt>0){vx=0.5*vx+0.5*(nx-px)/dt;vy=0.5*vy+0.5*(ny-py)/dt}px=nx;py=ny;
+    const med=costs.length?[...costs].sort((p,q)=>p-q)[costs.length>>1]:best;costs.push(best);if(costs.length>30)costs.shift();
+    if(best>3*med&&med>0)lost++;
+    if(best<1.6*med){const P=patch(G,ix+bx,iy+by);if(P)for(let k=0;k<n;k++)T[k]=T[k]*.9+P[k]*.1}
+    track.push({t,x:px/s,y:py/s});draw(t);
+  };
+  const draw=t=>{
+    if(fr++%3===0)try{g2.drawImage(v,0,0,c.width,c.height);g2.lineWidth=3;g2.strokeStyle='#ffd400';g2.beginPath();track.forEach((q,i)=>i?g2.lineTo(q.x*V.sc,q.y*V.sc):g2.moveTo(q.x*V.sc,q.y*V.sc));g2.stroke();g2.strokeStyle='#ff3b30';g2.beginPath();g2.arc(px/s*V.sc,py/s*V.sc,dv/2*V.sc,0,7);g2.stroke();
+      const pr=$('#vpr');if(pr)pr.style.width=Math.min(100,(t-V.start)/Math.max(.1,v.duration-V.start)*100)+'%'}catch(e){}
+  };
+  V.abort=false;let ok='fallback';
+  try{
+    if('requestVideoFrameCallback' in v){
+      v.currentTime=V.start;
+      ok=await new Promise(res=>{let last=-1,fin=false;const end=x=>{if(!fin){fin=true;v.pause();res(x)}};
+        const step=(now,md)=>{if(fin)return;if(!V||V.abort)return end('stop');const t=md.mediaTime;
+          if(t!==last&&t>=V.start-0.05){last=t;try{proc(t)}catch(e){return end(e&&(e.name==='SecurityError'?'blocked':e.message)||'error')}}
+          if(v.ended)return end('ok');v.requestVideoFrameCallback(step)};
+        v.requestVideoFrameCallback(step);v.onended=()=>{try{v.playbackRate=1}catch(e){}setTimeout(()=>end('ok'),120)};
+        try{v.playbackRate=0.5}catch(e){}const pp=v.play();if(pp&&pp.catch)pp.catch(()=>end('fallback'));
+        setTimeout(()=>{if(!fin&&track.length===0)end('fallback')},4000)});
+      if(ok==='ok'&&track.length<10&&v.duration-V.start>1)ok='fallback';
+    }
+    if(ok==='fallback'){reset();ok='ok';for(let t=V.start;t<v.duration-0.02;t+=1/24){if(!V||V.abort){ok='stop';break}await seek(t);proc(t);await new Promise(r=>setTimeout(r,0))}}
+  }catch(e){ok=e&&e.name==='SecurityError'?'blocked':(e&&e.message)||'error'}
+  if(!V)return;
+  hideVid();
+  if(ok==='stop'&&track.length<10){vMark('Tracking stopped.');return}
+  if(ok==='blocked'){V.reps=[];V.H=null;V.excl=new Set();vResult('This browser won’t let the app read the video frames, so automatic tracking can’t run here. Use “Mark reps by hand” instead.');return}
+  if(ok!=='ok'&&ok!=='stop'&&track.length<10){V.reps=[];V.H=null;V.excl=new Set();vResult('Tracking couldn’t run on this clip ('+ok+'). Try again, or use “Mark reps by hand”.');return}
+  V.track=track;V.dv=dv;V.lost=lost>track.length*0.15;V.reps=detect();V.excl=new Set();vResult();
+}
+function detect(){
+  const tr=V.track;V.H=null;if(tr.length<8)return[];
+  const ax=V.axis||{ux:0,uy:-1,wx:1,wy:0,cos:1},mpp=V.plate/100/V.dv,t=tr.map(p=>p.t),raw=tr.map(p=>((p.x-tr[0].x)*ax.ux+(p.y-tr[0].y)*ax.uy)*mpp);
+  const sm=A=>A.map((_,i)=>{let s=0,k=0;for(let j=i;j>=0&&t[i]-t[j]<=0.05;j--){s+=A[j];k++}for(let j=i+1;j<A.length&&t[j]-t[i]<=0.05;j++){s+=A[j];k++}return s/k});
+  const H=sm(raw),Lat=sm(tr.map(p=>p.x*ax.wx+p.y*ax.wy));
+  const vel=H.map((_,i)=>{const a=Math.max(0,i-2),b=Math.min(H.length-1,i+2);return t[b]>t[a]?(H[b]-H[a])/(t[b]-t[a]):0});
+  const runs=[];for(let i=0;i<vel.length;){if(vel[i]>0.06){let j=i;while(j+1<vel.length&&vel[j+1]>0.06)j++;runs.push([i,j]);i=j+1}else i++}
+  const m=[];for(const r of runs){const p=m[m.length-1];if(p&&t[r[0]]-t[p[1]]<0.3&&H[p[1]]-Math.min(...H.slice(p[1],r[0]+1))<0.04)p[1]=r[1];else m.push([...r])}
+  const reps=m.map(([a,b])=>{while(a>0&&vel[a-1]>0.005)a--;while(b<vel.length-1&&vel[b+1]>0.005)b++;return{a,b,t0:t[a],t1:t[b],rise:H[b]-H[a]}});
+  const maxR=Math.max(0,...reps.map(r=>r.rise));V.H=H;V.T=t;
+  return reps.filter(r=>r.rise>=Math.max(0.12,maxR*0.5)&&r.t1>r.t0).map(r=>{const xs=Lat.slice(r.a,r.b+1);
+    return{t0:r.t0,t1:r.t1,rise:r.rise,mcv:r.rise/(r.t1-r.t0),drift:(Math.max(...xs)-Math.min(...xs))*mpp*100/ax.cos}});
+}
+function vChart(){
+  const H=V.H,T=V.T;if(!H||H.length<2)return'';const lo=Math.min(...H),hi=Math.max(...H),sp=hi-lo||1,t0=T[0],tw=T[T.length-1]-t0||1;
+  const X=t=>((t-t0)/tw*600).toFixed(1),Y=h=>(150-(h-lo)/sp*140-5).toFixed(1),col=LIFTS.find(l=>l[0]===V.lift)[2];
+  return `<p class="vtip" style="margin:14px 0 4px">Bar height through the set. Shaded bands are the reps it counted.</p><svg class="vchart" viewBox="0 0 600 150" preserveAspectRatio="none">
+   ${V.reps.map((r,i)=>`<rect x="${X(r.t0)}" y="0" width="${(X(r.t1)-X(r.t0)).toFixed(1)}" height="150" fill="var(${col})" opacity="${V.excl.has(i)?0.08:0.25}"/>`).join('')}
+   <polyline fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" points="${H.map((h,i)=>X(T[i])+','+Y(h)).join(' ')}"/></svg>`;
+}
+function viewNote(){const ax=V.axis;if(!ax||V.view==='side')return'';
+  if(V.view==='front')return '<p class="warn">Front view: the path shows side-to-side movement (hip shift, one side lagging). Forward and back drift can’t be seen from the front.</p>';
+  const deg=Math.round(Math.acos(ax.cos)*180/Math.PI);return `<p class="${ax.cos<0.5?'warn':'vtip'}">Drift is corrected for a camera angle of about ${deg}°.${ax.cos<0.5?' At this angle, treat the drift numbers as rough.':''}</p>`}
+function inRep(t){return(V.reps||[]).some((r,i)=>!V.excl.has(i)&&t>=r.t0&&t<=r.t1)}
+function drawPath(upTo){
+  const c=$('#vpath');if(!c||!c.getContext||!V||!V.track)return;const g=c.getContext('2d'),sc=V.sc,tr=V.track,col=getComputedStyle(document.documentElement).getPropertyValue(LIFTS.find(l=>l[0]===V.lift)[2]).trim()||'#d7261e';
+  g.drawImage(V.vid,0,0,c.width,c.height);g.lineCap=g.lineJoin='round';
+  const pts=tr.filter(p=>p.t<=upTo);if(pts.length<2)return;
+  const seg=(w,colorFn)=>{for(let i=1;i<pts.length;i++){g.strokeStyle=colorFn(pts[i]);g.lineWidth=w;g.beginPath();g.moveTo(pts[i-1].x*sc,pts[i-1].y*sc);g.lineTo(pts[i].x*sc,pts[i].y*sc);g.stroke()}};
+  seg(7,()=>'rgba(0,0,0,.55)');seg(3.5,p=>inRep(p.t)?col:'rgba(255,255,255,.85)');
+  const e=pts[pts.length-1];g.fillStyle='#ffd400';g.beginPath();g.arc(e.x*sc,e.y*sc,6,0,7);g.fill();
+}
+function vReplay(){
+  const v=V.vid;if(!$('#vpath'))return;v.className='thumb';V.replay=true;v.currentTime=V.start;const p=v.play();if(p&&p.catch)p.catch(()=>{});
+  const loop=()=>{if(!V||!V.replay)return;drawPath(v.currentTime);if(v.ended||(v.paused&&v.currentTime>0&&v.currentTime>=v.duration-0.05)){V.replay=false;hideVid();drawPath(Infinity);return}requestAnimationFrame(loop)};
+  requestAnimationFrame(loop);
+}
+function pathSave(){
+  const tr=V.track;if(!tr||tr.length<3)return null;const k=Math.max(1,Math.ceil(tr.length/150)),d=V.dv;
+  const ax=V.axis||{ux:0,uy:-1,wx:1,wy:0,cos:1};
+  return tr.filter((_,i)=>i%k===0||i===tr.length-1).map(p=>[+((p.x*ax.wx+p.y*ax.wy)/d/ax.cos).toFixed(3),+(-(p.x*ax.ux+p.y*ax.uy)/d).toFixed(3),inRep(p.t)?1:0]);
+}
+function vManual(){
+  const v=V.vid;V.manual=true;V.marks=[];
+  vbox().innerHTML=vHead('Mark reps by hand')+`<p class="vtip">For each rep, pause at the bottom and tap Bottom, then pause at lockout and tap Top. The frame buttons help you land exactly.</p><div id="vslot"></div>
+  <div class="row vact"><button class="ghost" data-fs="-1">− frame</button><button class="ghost" data-fs="1">+ frame</button><span class="sp"></span><button class="solid" data-mk="b">Bottom</button><button class="solid" data-mk="t">Top</button></div>
+  <label class="vl">Bar travel per rep (cm)<input id="vrom" inputmode="decimal" value="${V.rom}"></label>
+  <p class="vtip" id="vmk"></p>
+  <div class="row vact"><button class="ghost" id="vundo">Undo mark</button><button class="ghost" id="vauto">Back to tracking</button><span class="sp"></span><button class="solid" id="vuse">Use these reps</button></div>`;
+  v.className='manv';v.controls=true;$('#vslot').appendChild(v);vMarks();
+}
+function manReps(){const rom=(num($('#vrom')?.value)||V.rom)/100,out=[];const m=V.marks;
+  for(let i=0;i+1<m.length;i++)if(m[i].k==='b'&&m[i+1].k==='t'&&m[i+1].t>m[i].t)out.push({t0:m[i].t,t1:m[i+1].t,rise:rom,mcv:rom/(m[i+1].t-m[i].t)});return out}
+function vMarks(){const r=manReps(),e=$('#vmk');if(!e)return;
+  e.textContent=V.marks.length?r.map((x,i)=>`Rep ${i+1}: ${(x.t1-x.t0).toFixed(2)} s up = ${x.mcv.toFixed(2)} m/s`).join(' · ')+(V.marks[V.marks.length-1].k==='b'?' · waiting for Top':''):'No marks yet.';
+  const u=$('#vuse');if(u)u.disabled=!r.length}
+function pathSVG(z){
+  const p=z.path;if(!p||p.length<3)return'';const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),pad=0.15;
+  const x0=Math.min(...xs)-pad,y0=Math.min(...ys)-pad,w=Math.max(Math.max(...xs)-x0+pad,0.4),h=Math.max(Math.max(...ys)-y0+pad,0.4),H=86,W=Math.min(140,Math.max(36,H*w/h));
+  const pl=f=>{let out='',cur=[];const flush=()=>{if(cur.length>1)out+=`<polyline points="${cur.join(' ')}"/>`;cur=[]};
+    p.forEach((q,i)=>{if(f(q))cur.push(`${(q[0]-x0).toFixed(3)},${(q[1]-y0).toFixed(3)}`);else flush()});flush();return out};
+  return `<svg class="vpath" viewBox="0 0 ${w.toFixed(3)} ${h.toFixed(3)}" width="${W.toFixed(0)}" height="${H}" role="img" aria-label="Bar path">
+   <g fill="none" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke">
+   <g stroke="var(--mute)" stroke-width="1.5" opacity=".6">${pl(()=>true).replace(/<polyline/g,'<polyline vector-effect="non-scaling-stroke"')}</g>
+   <g stroke="var(--vc)" stroke-width="3">${pl(q=>q[2]).replace(/<polyline/g,'<polyline vector-effect="non-scaling-stroke"')}</g></g></svg>`;
+}
+/* ---------- app shell ---------- */
+function vHead(title){return `<div class="vhead"><div style="flex:1"><div class="vsub">${esc(V.name)}</div><h2 style="margin:0">${title}</h2></div><button class="ghost" id="vx">${V.saved?'Done':'Close'}</button></div>`}
+function closeVideo(){if(V){V.abort=true;if(V.vid){V.vid.pause();V.vid.remove()}if(V.url)URL.revokeObjectURL(V.url)}V=null;home()}
+function vPick(msg){home(msg)}
+function home(msg){
+  const h=store.hist;
+  vbox().innerHTML=`<section class="panel" style="margin-top:0"><h2>Analyse a lift</h2>
+   <p class="intro">Bar speed for every rep and the bar path, from any video: old lifts, friends’ lifts, comp footage.</p>
+   ${msg?`<p class="warn">${esc(msg)}</p>`:''}
+   <div class="fgrid"><label class="vl">Lift<select id="hl">${LIFTS.map(([k,n])=>`<option value="${k}" ${store.lift===k?'selected':''}>${n}</option>`).join('')}</select></label>
+   <label class="vl">Label (optional)<input id="hn" placeholder="e.g. Sam · squat 180 kg"></label></div>
+   <label class="solid filebtn">Choose a video<input type="file" id="vf" accept="video/*"></label>
+   <ul class="gl"><li>Works best with the phone propped up and still, filmed side-on with the whole plate in view.</li>
+   <li>Angled and front-on clips work too. You pick the camera view when you mark the plate.</li>
+   <li>Videos stay on this device. Nothing is uploaded; only the numbers are kept if you save.</li></ul></section>
+  <section class="panel"><h2>Saved lifts</h2>${h.length?`<div class="hist">${h.slice().reverse().map(histCard).join('')}</div>
+   <div class="row" style="margin-top:12px"><button class="ghost" id="hexp">Download all as file</button><label class="ghost filebtn" style="width:auto;margin:0">Load saved file<input type="file" id="himp" accept=".json,application/json"></label></div>`
+   :'<p class="vtip">Nothing saved yet. After analysing a clip, tap “Save” to keep its speeds and bar path here.</p>'}</section>`;
+  scrollTo(0,0);
+}
+function speedBars(reps,col){const mx=Math.max(...reps.map(x=>x.v))||1,lastIn=reps.map(x=>!x.out).lastIndexOf(true);
+  return `<div class="vbars">${reps.map((x,i)=>`<div class="vb${i===lastIn?' last':''}${x.out?' out':''}"><span>${x.v.toFixed(2)}</span><div class="vt"><i style="height:${Math.max(8,x.v/mx*100).toFixed(0)}%"></i></div><small>${x.out?'left out':'Rep '+(i+1)}</small></div>`).join('')}</div>`}
+function histCard(e){
+  const col=LCOL(e.lift),reps=e.reps||[],inc=reps.filter(x=>!x.out),dr=inc.filter(x=>x.dr!=null).map(x=>x.dr);
+  return `<div class="hcard" style="--vc:var(${col})"><div class="row"><h3 style="flex:1">${esc(e.name)}</h3><button class="ghost danger" data-hdel="${esc(e.id)}">Delete</button></div>
+   <div class="hmeta">${esc(new Date(e.d).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}))} · ${esc(LNAME(e.lift))} · ${esc((VIEWS[e.view]||'Side'))} view${e.man?' · marked by hand':''} · ${inc.length} rep${inc.length===1?'':'s'}${inc.length>1?` · speed loss ${Math.round((e.loss||0)*100)}%`:''}</div>
+   <div class="vflex">${speedBars(reps,col)}${pathSVG(e)}</div>
+   ${dr.length?`<p class="vtip">${e.view==='front'?'Side-to-side':'Drift'} on the way up: ${dr.map(x=>Number(x).toFixed(1)).join(' / ')} cm</p>`:''}</div>`;
+}
+function vSum(){const rs=(V.reps||[]).filter((_,i)=>!V.excl.has(i));if(!rs.length)return null;
+  const vs=rs.map(r=>r.mcv),last=vs[vs.length-1],best=Math.max(...vs),dr=V.manual?[]:rs.map(r=>r.drift).filter(x=>x!=null);
+  return{n:rs.length,last,best,vs,loss:best?1-last/best:0,mean:vs.reduce((a,b)=>a+b,0)/vs.length,drift:dr.length?dr.reduce((a,b)=>a+b,0)/dr.length:null}}
+function vResult(err){
+  const s=vSum(),col=LCOL(V.lift);
+  vbox().innerHTML=vHead('Results')+(err?`<p class="warn">${esc(err)}</p>`:'')+
+   (s?`<div class="stats" style="--vc:var(${col})">
+     <div class="stat"><small>Reps counted</small><b>${s.n}</b></div>
+     <div class="stat"><small>${s.n>1?'Fastest rep':'Rep speed'}</small><b>${s.best.toFixed(2)} <small style="display:inline">m/s</small></b></div>
+     ${s.n>1?`<div class="stat"><small>Last rep</small><b>${s.last.toFixed(2)} <small style="display:inline">m/s</small></b></div>
+     <div class="stat"><small>Speed loss</small><b>${Math.round(s.loss*100)}%</b></div>`:`<div class="stat"><small>Average</small><b>${s.mean.toFixed(2)} <small style="display:inline">m/s</small></b></div>`}
+     ${s.drift!=null?`<div class="stat"><small>${V.view==='front'?'Side to side (avg)':'Drift (avg)'}</small><b>${s.drift.toFixed(1)} <small style="display:inline">cm</small></b></div>`:''}</div>`
+   :err?'':`<p class="warn">No reps were found in this clip. Check the plate was marked on a clear frame, or mark the reps by hand.</p>`)+
+   (V.lost?`<p class="warn">Tracking looked shaky in parts (camera movement or the plate going out of view). Treat these numbers with caution.</p>`:'')+
+   (V.manual?`<p class="vtip">Marked by hand using ${fmt(V.rom)} cm of bar travel per rep.</p>`:'')+
+   (V.reps&&V.reps.length?`<div class="bd">${V.reps.map((r,i)=>`<button class="rep" data-rep="${i}" aria-pressed="${!V.excl.has(i)}">Rep ${i+1} · ${r.mcv.toFixed(2)} m/s${r.drift!=null&&!V.manual?` · ${r.drift.toFixed(1)} cm ${V.view==='front'?'side to side':'drift'}`:''}</button>`).join('')}</div>
+   <p class="vtip">Tap a rep to leave it out if it was picked up by mistake (a walk-out or re-rack).</p>`:'')+
+   (V.track&&!V.manual&&V.track.length>5?`<h3 style="margin-top:16px">Bar path</h3><p class="vtip">Coloured line: the way up on counted reps. White: everything else.</p>${viewNote()}<canvas id="vpath"></canvas>
+    <div class="row"><button class="ghost" id="vreplay">Replay with bar path</button><button class="ghost" id="vimg">Save image</button></div>`:'')+vChart()+
+   `<div class="row vact"><button class="ghost" id="vredo">Redo tracking</button><button class="ghost" id="vman">Mark reps by hand</button><span class="sp"></span>
+    <button class="ghost" id="vnew">Analyse another</button><button class="solid" id="vsave" ${s&&!V.saved?'':'disabled'}>${V.saved?'Saved':'Save'}</button></div>`;
+  const pc=$('#vpath');if(pc&&V.vid&&V.vid.videoWidth){pc.width=Math.round(V.vid.videoWidth*V.sc);pc.height=Math.round(V.vid.videoHeight*V.sc);V.replay=false;seek(V.start).then(()=>drawPath(Infinity))}
+}
+function vSave(){
+  const s=vSum();if(!s)return;
+  store.hist.push({id:'h'+Date.now().toString(36),d:new Date().toISOString(),name:V.name,lift:V.lift,view:V.view,man:V.manual?1:0,loss:+s.loss.toFixed(3),
+    reps:(V.reps||[]).map((x,i)=>({v:+x.mcv.toFixed(3),out:V.excl.has(i)?1:0,dr:x.drift!=null&&!V.manual?+x.drift.toFixed(1):null})),path:V.manual?null:pathSave()});
+  if(store.hist.length>150)store.hist.splice(0,store.hist.length-150);persist();V.saved=true;vResult();toast('Saved to this browser');
+}
+function vImage(){
+  const pc=$('#vpath'),s=vSum();if(!pc)return;drawPath(Infinity);
+  const W=pc.width,band=Math.round(W*0.2),c=document.createElement('canvas');c.width=W;c.height=pc.height+band;const g=c.getContext('2d');
+  g.fillStyle='#111214';g.fillRect(0,0,W,c.height);g.drawImage(pc,0,0);
+  const f=Math.max(14,Math.round(W/22));g.fillStyle='#fff';g.font=`700 ${f}px "Barlow Condensed",sans-serif`;g.fillText(V.name,f*0.6,pc.height+f*1.3);
+  g.font=`500 ${Math.round(f*0.75)}px Barlow,sans-serif`;g.fillStyle='#d9d9d4';
+  if(s)g.fillText(`${s.vs.map(v=>v.toFixed(2)).join(' · ')} m/s${s.n>1?` · speed loss ${Math.round(s.loss*100)}%`:''}${s.drift!=null?` · ${V.view==='front'?'side to side':'drift'} ${s.drift.toFixed(1)} cm`:''}`,f*0.6,pc.height+f*2.5);
+  try{c.toBlob(b=>b?saveFile((V.name||'bar-path').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png',b,'Image saved'):toast('Couldn’t make the image'),'image/png')}catch(e){toast('Couldn’t make the image from this video')}
+}
+function startFile(f){
+  const lift=$('#hl').value,label=($('#hn').value||'').trim();store.lift=lift;persist();
+  V={name:label||`${LNAME(lift)} · ${new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'})}`,lift,taps:[],start:0,plate:45,
+     rom:{squat:55,bench:40,deadlift:50}[lift]||50,view:store.view||'side',marks:[],reps:null,excl:new Set(),manual:false};
+  vLoad(f);
+}
+let armed=null;
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.hdel){if(armed!==t.dataset.hdel){armed=t.dataset.hdel;t.textContent='Tap again';return}armed=null;store.hist=store.hist.filter(x=>x.id!==t.dataset.hdel);persist();home();toast('Deleted');return}
+  if(t.id==='hexp'){saveFile('bar-tracker-lifts-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({app:'bar-tracker',hist:store.hist}),'File saved');return}
+  if(!V)return;
+  if(t.id==='vx'||t.id==='vnew'){closeVideo();return}
+  if(t.id==='vreplay'){vReplay();return}
+  if(t.id==='vimg'){vImage();return}
+  if(t.dataset.view){V.view=ui.vview=store.view=t.dataset.view;persist();V.taps=[];vMark();return}
+  if(t.id==='vback'){closeVideo();return}
+  if(t.id==='vgo'){vAnalyse();return}
+  if(t.id==='vstop'){V.abort=true;return}
+  if(t.id==='vman'){V.saved=false;vManual();return}
+  if(t.id==='vredo'||t.id==='vauto'){V.saved=false;vMark();return}
+  if(t.dataset.rep!=null){const i=+t.dataset.rep;V.excl.has(i)?V.excl.delete(i):V.excl.add(i);V.saved=false;vResult();return}
+  if(t.dataset.fs){V.vid.pause();V.vid.currentTime=Math.max(0,V.vid.currentTime+ +t.dataset.fs/30);return}
+  if(t.dataset.mk){const m=V.marks,k=t.dataset.mk,tt=V.vid.currentTime;if(m.length&&m[m.length-1].k===k)m[m.length-1].t=tt;else if(!(k==='t'&&!m.length))m.push({k,t:tt});vMarks();return}
+  if(t.id==='vundo'){V.marks.pop();vMarks();return}
+  if(t.id==='vuse'){V.rom=num($('#vrom').value)||V.rom;V.reps=manReps();V.H=null;V.lost=false;V.excl=new Set();hideVid();vResult();return}
+  if(t.id==='vsave'){vSave();return}
+});
+document.addEventListener('input',e=>{const t=e.target;
+  if(V&&t.id==='vs'){V.start=+t.value;V.taps=[];$('#vst').textContent=V.start.toFixed(1)+' s';seek(V.start).then(()=>vDraw());return}
+  if(V&&t.id==='vrom'){vMarks();return}
+  if(V&&t.id==='vp'){V.plate=num(t.value)||45;return}
+});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='vf'&&t.files&&t.files[0]){startFile(t.files[0]);t.value='';return}
+  if(t.id==='himp'&&t.files&&t.files[0]){t.files[0].text().then(x=>{try{const o=JSON.parse(x);if(!o||!Array.isArray(o.hist))throw 0;const ids=new Set(store.hist.map(h=>h.id));
+    o.hist.forEach(h=>{if(h&&h.id&&!ids.has(h.id))store.hist.push(h)});store.hist.sort((a,b)=>String(a.d).localeCompare(String(b.d)));persist();home();toast('Loaded '+o.hist.length+' lifts')}catch(err){toast('That isn’t a saved-lifts file')}});t.value=''}
+});
+home();
+}
+
+</script>
+</body>
+</html>
