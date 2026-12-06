@@ -537,7 +537,7 @@ document.addEventListener('change',e=>{const t=e.target;
 });
 home();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-05b';
+var APP_VERSION='2026-12-05c';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
@@ -554,6 +554,11 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
     if(latest===APP_VERSION){res.textContent='You’re on the latest version.';return}
     res.innerHTML='Version '+latest.replace(/[^0-9a-z.-]/gi,'')+' is ready. <button class="btn go" type="button" data-updgo2="'+latest.replace(/[^0-9a-z.-]/gi,'')+'">Update now</button>'},()=>{if(res)res.textContent='Couldn’t check. Are you online?'})});
 if(updStandalone()){setTimeout(()=>updCheck().catch(()=>{}),1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck().catch(()=>{})})}
+
+/* ---------- link back to the app menu (only on the website) ---------- */
+if(updStandalone()){const h=document.querySelector('header.top');if(h&&!document.querySelector('.homelink')){const a=document.createElement('a');a.className='homelink';a.href='./';a.innerHTML='<span aria-hidden="true">‹</span> All apps';
+  a.style.cssText='display:flex;align-items:center;gap:6px;max-width:760px;margin:-6px auto 6px;min-height:36px;color:inherit;opacity:.85;font-size:15px;font-weight:600;text-decoration:none';
+  a.addEventListener('click',()=>{try{0}catch(e){}});h.insertBefore(a,h.firstChild)}}
 
 
 }
