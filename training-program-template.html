@@ -131,6 +131,12 @@ td.hit{background:var(--iron);color:var(--on-iron);font-weight:700}
 .acct .cmsg{font-size:14px;margin:8px 0 0;min-height:1em}.acct .cform{max-width:420px}.acct.ask{border:2px solid #c2410c}
 .cverify{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .clist{list-style:none;padding:0;margin:8px 0}.clist li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.clist small{color:var(--mute)}
+.chbox{position:relative;margin-top:16px}.chhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px;margin-bottom:4px}
+.chhead b{display:flex;align-items:center;gap:6px}.chhead b::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--c)}
+.chleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute)}.chleg span{display:inline-flex;align-items:center;gap:5px}
+.chsvg{width:100%}.chsvg svg{display:block;max-width:100%;height:auto;overflow:visible}.chempty{padding:18px 0}
+.chtip{position:absolute;top:30px;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px;line-height:1.35;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.18);white-space:nowrap}
+.chtabs{margin:6px 0 2px}.chtable{margin-top:14px}.cht{border-collapse:collapse;font-size:13px}.cht th,.cht td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.cht th:first-child,.cht td:first-child{text-align:left}.cht tr.now td{font-weight:700}
 section.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
 .tg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .tg div{border-left:5px solid var(--c);padding:4px 10px}.tg b{font:700 30px/1 "Barlow Condensed";display:block}.tg small{color:var(--mute)}
@@ -288,6 +294,83 @@ function wuHTML(target,reps,lift,key){
   const last=sets[sets.length-1],top=`<div class="wur top"><span class="n">★</span><span class="w"><b>${fmt(target)} ${unit()}</b> × ${esc(reps||'')}<small>Top set${wuPlates(target)&&wuPlates(target)!=='empty bar'?' · '+wuPlates(target):''}</small></span><span class="j">+${fmt(target-last.w)}</span></div>`;
   return `<div class="wul">${rows}${top}</div><p class="vtip">Rest about a minute between the early sets and 2–3 minutes before the last one and your top set. Tap a set to tick it off.</p>`;
 }
+/* ---------- training data charts (Program tab) ---------- */
+const CH={m:'vol'};
+const chNB=()=>typeof nB==='function'?nB():(typeof P!=='undefined'?P.blocks.length:0);
+const chTargets=()=>(U.meta&&U.meta.targets)||(typeof P!=='undefined'&&P.targets)||{};
+function chReps(v){const m=String(v??'').match(/\d+(\.\d+)?/g);if(!m)return 0;const a=m.slice(0,2).map(Number);return a.reduce((x,y)=>x+y,0)/a.length}
+function chWeeks(){const out=[];for(let bi=0;bi<chNB();bi++){const B=blk(bi);if(!B)continue;B.weeks.forEach((W,wi)=>out.push({bi,wi,B,W}))}return out}
+function chData(){
+  const wks=chWeeks(),res={};
+  for(const[l]of LIFTS){res[l]=wks.map(({bi,wi,B,W})=>{
+    let pv=0,dv=0,pw=0,pr=0,dw=0,dr=0,best=null,anyDone=false;
+    for(const D of W.days)for(const r of D.rows){if(liftOf(r.name)!==l)continue;
+      const reps=chReps(r.reps),sets=setCount(setsOf(r,B));if(!reps||!sets)continue;
+      const w=effW(r,B);if(!w)continue;const comp=variantOf(r.name)==='comp';
+      pv+=sets*reps*w;if(comp){pw+=sets*reps*w;pr+=sets*reps}
+      const sd=r.sd!=null?Math.min(r.sd,sets):(r.done?sets:0);
+      if(sd>0){anyDone=true;const aw=num(r.wt)??w;dv+=sd*reps*aw;if(comp){dw+=sd*reps*aw;dr+=sd*reps}}
+      if(comp){const e=e1rm(r);if(e&&(best==null||e>best))best=e}}
+    const tm=num(B.tm&&B.tm[l]);
+    return{bi,wi,pv:pv||null,dv:anyDone?dv:null,pi:tm&&pr?pw/pr/tm*100:null,di:tm&&dr?dw/dr/tm*100:null,e:best}})}
+  return{wks,res};
+}
+const chFmtV=v=>v==null?'—':v>=10000?(Math.round(v/100)/10)+'k':String(Math.round(v));
+function chSeries(l,d){const t=chTargets();
+  if(CH.m==='vol')return{unit:unit(),fmt:chFmtV,s:[{k:'Planned',dash:true,v:d.map(x=>x.pv)},{k:'Done',v:d.map(x=>x.dv)}]};
+  if(CH.m==='int')return{unit:'% TM',fmt:v=>v==null?'—':Math.round(v)+'%',s:[{k:'Planned',dash:true,v:d.map(x=>x.pi)},{k:'Done',v:d.map(x=>x.di)}]};
+  const tg=num(t[l]);return{unit:unit(),fmt:v=>v==null?'—':fmt(Math.round(v*2)/2),s:[{k:'e1RM',v:d.map(x=>x.e)}],target:tg}}
+function chartsHTML(){
+  if(!chNB())return'';
+  const tabs=[['vol','Volume'],['int','Intensity'],['e1','e1RM']];
+  const help={vol:`Tonnage each week: sets × reps × weight, including variations of each lift. Dashed is the plan, solid is what you’ve ticked off.`,
+    int:`Average weight on the competition lifts as a % of that block’s training max. Dashed is the plan, solid is what you’ve done.`,
+    e1:`Best estimated 1-rep max each week, from competition-lift sets where you logged the weight and RPE. The flat line is your meet target.`};
+  return `<section class="panel chpanel"><h2>Training data</h2>
+   <div class="chips chtabs" role="group" aria-label="Chart">${tabs.map(([k,n])=>`<button data-chm="${k}" aria-pressed="${CH.m===k}">${n}</button>`).join('')}</div>
+   <p class="vtip">${help[CH.m]}</p>
+   ${LIFTS.map(([k,n,c])=>`<div class="chbox" data-chl="${k}" style="--c:var(${c})"><div class="chhead"><b>${n}</b><span class="chleg"></span></div><div class="chsvg"></div><div class="chtip" hidden></div></div>`).join('')}
+   <details class="chtable"><summary class="vtip"><b>Show as a table</b></summary><div class="chtw"></div></details></section>`}
+let chRO=null;
+function drawCharts(){
+  const boxes=document.querySelectorAll('.chbox');if(!boxes.length)return;
+  const{wks,res}=chData(),now=today(),nowI=wks.findIndex(w=>w.bi===now.bi&&w.wi===now.wi);
+  boxes.forEach(box=>{const l=box.dataset.chl,S=chSeries(l,res[l]),host=box.querySelector('.chsvg');
+    const W=Math.max(280,host.clientWidth||600),H=W<480?170:200,L=48,R=12,T=14,Bm=30,n=wks.length;
+    const vals=S.s.flatMap(s=>s.v).filter(v=>v!=null);if(S.target)vals.push(S.target);
+    box.querySelector('.chleg').innerHTML=S.s.length>1?S.s.map(s=>`<span><svg width="22" height="8"><line x1="1" x2="21" y1="4" y2="4" stroke="var(--c)" stroke-width="2" ${s.dash?'stroke-dasharray="4 3"':''} stroke-linecap="round"/></svg>${s.k}</span>`).join(''):(S.target?`<span><svg width="22" height="8"><line x1="1" x2="21" y1="4" y2="4" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="2 3"/></svg>Meet target</span>`:'');
+    if(!vals.length){host.innerHTML=`<p class="vtip chempty">${CH.m==='e1'?'Log the weight and RPE on your top sets to see this.':'Add training maxes and exercises to see this.'}</p>`;return}
+    let lo=Math.min(...vals),hi=Math.max(...vals);if(CH.m==='vol')lo=0;else{const pad=(hi-lo)*.15||hi*.05||1;lo=Math.max(0,lo-pad);hi=hi+pad}
+    if(hi===lo)hi=lo+1;
+    const nice=(x=>{const p=Math.pow(10,Math.floor(Math.log10(x))),f=x/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p})((hi-lo)/4);
+    lo=Math.floor(lo/nice)*nice;hi=Math.ceil(hi/nice)*nice;
+    const X=i=>L+(n<=1?0:i*(W-L-R)/(n-1)),Y=v=>T+(H-T-Bm)*(1-(v-lo)/(hi-lo));
+    let g='';for(let v=lo;v<=hi+1e-9;v+=nice)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${S.fmt(v)}</text>`;
+    let bl='';wks.forEach((w,i)=>{if(w.wi===0){if(i>0)bl+=`<line x1="${X(i)-((W-L-R)/(n-1||1))/2}" x2="${X(i)-((W-L-R)/(n-1||1))/2}" y1="${T}" y2="${H-Bm}" stroke="var(--line)" stroke-dasharray="2 3"/>`;
+      bl+=`<text x="${X(i)}" y="${H-Bm+16}" text-anchor="start">B${w.bi+1}</text>`}});
+    const nowL=nowI>=0?`<line x1="${X(nowI)}" x2="${X(nowI)}" y1="${T}" y2="${H-Bm}" stroke="var(--mute)" stroke-width="1"/><text x="${X(nowI)}" y="${H-4}" text-anchor="middle" font-weight="700">Now</text>`:'';
+    const tgt=S.target&&S.target>=lo&&S.target<=hi?`<line x1="${L}" x2="${W-R}" y1="${Y(S.target)}" y2="${Y(S.target)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="2 3"/><text x="${W-R}" y="${Y(S.target)-5}" text-anchor="end">Target ${S.fmt(S.target)}</text>`:'';
+    const path=v=>{let d='',on=false;v.forEach((y,i)=>{if(y==null){on=false;return}d+=(on?'L':'M')+X(i).toFixed(1)+','+Y(y).toFixed(1);on=true});return d};
+    const lines=S.s.map(s=>`<path d="${path(s.v)}" fill="none" stroke="var(--c)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" ${s.dash?'stroke-dasharray="5 4" opacity=".7"':''}/>`
+      +(s.dash?'':s.v.map((y,i)=>y==null||(s.v[i-1]!=null&&s.v[i+1]!=null)?'':`<circle cx="${X(i)}" cy="${Y(y)}" r="4" fill="var(--c)" stroke="var(--card)" stroke-width="2"/>`).join(''))).join('');
+    host.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${LIFTS.find(x=>x[0]===l)[1]} ${CH.m==='vol'?'volume':CH.m==='int'?'intensity':'e1RM'} by week"><g font-size="12" fill="var(--mute)">${g}${bl}</g>${tgt?`<g font-size="12" fill="var(--mute)">${tgt}</g>`:''}<g font-size="12" fill="var(--ink)">${nowL}</g>${lines}<g class="chx" style="display:none"><line y1="${T}" y2="${H-Bm}" stroke="var(--ink)" stroke-width="1"/></g><rect x="${L}" y="0" width="${W-L-R}" height="${H}" fill="transparent" style="touch-action:pan-y"/></svg>`;
+    const svg=host.querySelector('svg'),cx=svg.querySelector('.chx'),tip=box.querySelector('.chtip');
+    const show=ev=>{const r=svg.getBoundingClientRect(),x=(ev.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(n-1,Math.round((x-L)/((W-L-R)/(n-1||1)))));
+      cx.style.display='';cx.querySelector('line').setAttribute('x1',X(i));cx.querySelector('line').setAttribute('x2',X(i));
+      const w=wks[i];tip.hidden=false;tip.innerHTML=`<b>Block ${w.bi+1} · Week ${w.wi+1}</b>`+S.s.map(s=>`<div>${s.k}: ${S.fmt(s.v[i])}${s.v[i]!=null&&CH.m!=='int'?' '+S.unit:''}</div>`).join('')+(S.target?`<div>Target: ${S.fmt(S.target)} ${S.unit}</div>`:'');
+      const px=X(i)*r.width/W;tip.style.left=Math.max(0,Math.min(r.width-tip.offsetWidth,px-tip.offsetWidth/2))+'px'};
+    const hide=()=>{cx.style.display='none';tip.hidden=true};
+    svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',hide);
+  });
+  const tw=document.querySelector('.chtw');
+  if(tw){const S0=LIFTS.map(([l,nm])=>[nm,chSeries(l,res[l])]);
+    tw.innerHTML=`<div style="overflow-x:auto"><table class="cht"><thead><tr><th>Week</th>${S0.map(([nm,S])=>S.s.map(s=>`<th>${nm} ${s.k.toLowerCase()}</th>`).join('')).join('')}</tr></thead><tbody>${wks.map((w,i)=>`<tr${i===nowI?' class="now"':''}><td>B${w.bi+1} W${w.wi+1}</td>${S0.map(([nm,S])=>S.s.map(s=>`<td>${S.fmt(s.v[i])}</td>`).join('')).join('')}</tr>`).join('')}</tbody></table></div>`}
+  const panel=document.querySelector('.chpanel');
+  if(window.ResizeObserver&&panel){if(chRO)chRO.disconnect();let lw=panel.clientWidth;chRO=new ResizeObserver(()=>{if(Math.abs(panel.clientWidth-lw)>20){lw=panel.clientWidth;drawCharts()}});chRO.observe(panel)}
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-chm]');if(!b)return;CH.m=b.dataset.chm;
+  const p=document.querySelector('.chpanel');if(p){p.outerHTML=chartsHTML();drawCharts()}});
+
 function loadBox(){const st=wuS(),lb=unit()==='lb',{bar}=wuBase(),col=st.collars==null?!lb:st.collars;
   return `<section class="panel"><h3>Loading the bar</h3><p class="vtip" style="margin:4px 0 8px">Used for the plates per side shown on your exercises and warm-ups.</p>
    <div class="row"><label class="bdr">Bar <select data-wub>${(lb?[45,35,25]:[20,15,10]).map(b=>`<option value="${b}" ${bar===b?'selected':''}>${b} ${unit()}</option>`).join('')}</select></label>
@@ -546,7 +629,7 @@ function drawCalc(){
 /* ---------- program tab ---------- */
 function renderPlan(){
   const M=U.meta,T=M.targets||{};
-  $('#main').innerHTML=loadBox()+`<section class="panel"><h2>Program</h2>
+  $('#main').innerHTML=chartsHTML()+loadBox()+`<section class="panel"><h2>Program</h2>
    <div class="fgrid"><label class="vl">Program name<input data-m="name" value="${esc(M.name)}"></label>
    <label class="vl">Week 1 starts (Monday)<input type="date" data-m="start" value="${esc(M.start)}"></label>
    <label class="vl">Meet date (optional)<input type="date" data-m="meet" value="${esc(M.meet||'')}"></label>
@@ -964,6 +1047,7 @@ function render(){
   $('#tabs').hidden=false;
   for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-current',b.dataset.t===ui.tab);
   ({train:renderTrain,calc:renderCalc,plan:renderPlan,data:renderData}[ui.tab]||renderTrain)();persist();
+  if(ui.tab==='plan')drawCharts();
   if(C.ask&&ui.tab!=='data')$('#main').insertAdjacentHTML('afterbegin',accountBox());coachBar();
 }
 let armed=null;
@@ -1274,7 +1358,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.c
   booted=true;header();render();cloudBoot();
 })();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-05j';
+var APP_VERSION='2026-12-05k';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
