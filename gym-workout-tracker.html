@@ -242,12 +242,12 @@ try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s)S={...S,...s,setti
 let canSave=true,saveT=null,warned=false;
 const inAppBrowser=/FBAN|FBAV|Instagram|Snapchat|Line\/|MicroMessenger|TikTok|musical_ly|Twitter|LinkedInApp|; wv\)/i.test(navigator.userAgent||'');
 function askPersist(){try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist()}).catch(()=>{})}catch(e){}}
-function backupDue(){const n=S.sessions.filter(x=>x.end).length;return n>=2&&(!S.lastBackup||Date.now()-S.lastBackup>7*864e5)}
+function backupDue(){if(typeof G!=='undefined'&&G.user)return false;const n=S.sessions.filter(x=>x.end).length;return n>=2&&(!S.lastBackup||Date.now()-S.lastBackup>7*864e5)}
 function backupAgo(){if(!S.lastBackup)return 'never';const d=Math.floor((Date.now()-S.lastBackup)/864e5);return d<1?'today':d===1?'yesterday':d+' days ago'}
 function warnBox(){return inAppBrowser?`<section class="panel warnp"><b>Open this in Safari or Chrome</b><p class="small" style="margin:4px 0 0">You’ve opened the app inside another app’s browser, which can wipe your workouts when you close it. Tap the ⋯ or share menu, choose “Open in browser”, then add it to your home screen.</p></section>`:''}
 function backupBox(compact){return `<section class="panel warnp"><b>Back up your workouts</b><p class="small" style="margin:4px 0 8px">They’re only saved in this browser on this phone. Last backup: ${backupAgo()}. A backup file brings everything back if your browser data is ever cleared or you switch phones.</p>
    <button class="btn dark" data-a="backup">Download backup</button>${compact?'':' <button class="btn" data-a="backuptxt">Copy as text instead</button>'}</section>`}
-function saveNow(){try{localStorage.setItem(LS,JSON.stringify({settings:S.settings,routine:S.routine,sessions:S.sessions,active:S.active,tab:S.tab,lastBackup:S.lastBackup||0}));canSave=true}catch(e){canSave=false;if(!warned){warned=true;toast('This browser isn’t saving (private mode or storage full). Download a backup in More.')}}}
+function saveNow(){if(typeof gTrack==='function')try{gTrack()}catch(e){}try{localStorage.setItem(LS,JSON.stringify({settings:S.settings,routine:S.routine,sessions:S.sessions,active:S.active,tab:S.tab,lastBackup:S.lastBackup||0,ct:S.ct||{}}));canSave=true}catch(e){canSave=false;if(!warned){warned=true;toast('This browser isn’t saving (private mode or storage full). Download a backup in More.')}}}
 function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,250)}
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2200)}
 const U=()=>S.settings.unit==='lb'?'lb':'kg';
@@ -366,7 +366,7 @@ function header(){
 /* ---------- setup ---------- */
 function renderSetup(){
   $('#tabs').hidden=true;
-  $('#main').innerHTML=warnBox()+`<section class="panel"><h2>Let’s build your routine</h2><p class="mute">Answer four quick questions and you’ll get a starter routine you can change any time.</p>
+  $('#main').innerHTML=warnBox()+acctBox(true)+`<section class="panel"><h2>Let’s build your routine</h2><p class="mute">Answer four quick questions and you’ll get a starter routine you can change any time.</p>
    <label class="f">Routine name<input id="wn" value="My Routine"></label>
    <div class="f">Main goal</div><div class="opts" data-group="goal">
     <button class="chip" data-v="muscle" aria-pressed="true">Build muscle</button><button class="chip" data-v="strength" aria-pressed="false">Get stronger</button><button class="chip" data-v="general" aria-pressed="false">General fitness</button></div>
@@ -591,14 +591,14 @@ function drawChart(){const svg=$('#chart');if(!svg)return;const draw=()=>{const 
 /* ---------- more tab ---------- */
 function renderMore(){
   const st=S.settings;
-  $('#main').innerHTML=`<section class="panel"><h2>Settings</h2>
+  $('#main').innerHTML=acctBox()+`<section class="panel"><h2>Settings</h2>
    <div class="grid2"><label class="f">Units<select data-set="unit"><option value="kg">Kilograms</option><option value="lb" ${st.unit==='lb'?'selected':''}>Pounds</option></select></label>
    <label class="f">Rest timer<select data-set="auto"><option value="1">Start automatically after each set</option><option value="0" ${st.auto?'':'selected'}>Off</option></select></label>
    <label class="f">Timer sound and buzz<select data-set="sound"><option value="1">On</option><option value="0" ${st.sound?'':'selected'}>Off</option></select></label></div>
    <p class="small mute">Rest times are set per exercise in the Routine tab.</p></section>
   <section class="panel"><h2>Share your routine</h2><p class="small mute">Sends the workouts and exercises only. No history.</p>
    <div class="row"><button class="btn dark" data-a="sharecopy">Copy routine as text</button><button class="btn" data-a="sharefile">Download routine file</button></div></section>
-  <section class="panel"><h2>Backup</h2><p class="small"><b>Last backup: ${backupAgo()}</b></p><p class="small mute">Everything lives only in this browser on this device. Clearing browser data, private browsing or switching phones starts you fresh, so keep a backup.</p>
+  <section class="panel"><h2>Backup</h2><p class="small"><b>Last backup: ${backupAgo()}</b></p><p class="small mute">${typeof G!=='undefined'&&G.user?'Your workouts are saved on this device and in your account. A backup file is still a good extra safety net.':'Everything lives only in this browser on this device. Clearing browser data, private browsing or switching phones starts you fresh, so keep a backup.'}</p>
    <div class="row"><button class="btn dark" data-a="backup">Download backup file</button><label class="btn filebtn">Restore or load a file<input type="file" id="fileIn" accept=".json,application/json"></label><button class="btn" data-a="backuptxt">Copy backup as text</button></div>
    <textarea class="bk" id="paste" placeholder="Paste a backup or a shared routine here" style="margin-top:10px"></textarea><button class="btn" data-a="loadpaste">Load what’s pasted</button></section>
   ${updBox()}
@@ -631,6 +631,7 @@ function render(){
   if(!S.routine){renderSetup();return}
   $('#tabs').hidden=false;for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-current',b.dataset.tab===S.tab);
   ({workout:renderWorkout,routine:renderRoutine,progress:renderProgress,more:renderMore}[S.tab]||renderWorkout)();
+  if(typeof G!=='undefined'&&G.ask&&S.tab!=='more')$('#main').insertAdjacentHTML('afterbegin',acctBox());
 }
 let armed=null;const arm=(key,btn,txt)=>{if(armed!==key){armed=key;if(btn)btn.textContent=txt;return false}armed=null;return true};
 document.addEventListener('click',ev=>{
@@ -698,9 +699,100 @@ document.addEventListener('change',ev=>{const t=ev.target;
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
 if(S.routine)askPersist();
-render();
+/* ---------- accounts and sync across devices (Firebase, same accounts as the program template) ---------- */
+const FB_CONFIG={apiKey:"AIzaSyCdSN2H6wxnjMwSKAz5V6UNC7uMs3TwZoo",authDomain:"training-apps-e11e3.firebaseapp.com",projectId:"training-apps-e11e3",storageBucket:"training-apps-e11e3.firebasestorage.app",messagingSenderId:"900470236186",appId:"1:900470236186:web:40eec9b5b1413adce9dda3"};
+const FBV='10.12.2',SYNCK='gym-sync-uid',COL='gym';
+const G={on:false,st:'off',err:'',user:null,F:null,A:null,fs:null,auth:null,unsub:null,ask:null,msg:'',lastJ:{},needRender:false};
+const gLs=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+const gPossible=()=>!!FB_CONFIG&&typeof location!=='undefined'&&/^https?:$/.test(location.protocol)&&!window.claude;
+const monthKey=ms=>{const d=new Date(ms||0);return 's-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+function gParts(){const p={settings:JSON.stringify(S.settings),routine:JSON.stringify(S.routine||null),active:JSON.stringify(S.active||null)};
+  const m={};for(const s of S.sessions){const k=monthKey(s.start);(m[k]=m[k]||[]).push(s)}for(const k in m)p[k]=JSON.stringify(m[k]);return p}
+S.ct=S.ct||{};
+G.lastJ=gParts();
+// called on every save: notes which parts changed and when, then syncs them
+function gTrack(){const cur=gParts(),now=Date.now(),ch=[];
+  for(const k of new Set([...Object.keys(cur),...Object.keys(G.lastJ)]))if(cur[k]!==G.lastJ[k]){S.ct[k]=now;ch.push(k)}
+  G.lastJ=cur;if(ch.length)gPush(ch);return ch.length>0}
+function gApply(k,d){let o;try{o=JSON.parse(d.j)}catch(e){return}
+  if(k==='settings')S.settings={...S.settings,...(o||{})};else if(k==='routine')S.routine=o;else if(k==='active')S.active=o;
+  else if(/^s-/.test(k)){S.sessions=S.sessions.filter(s=>monthKey(s.start)!==k).concat(Array.isArray(o)?o:[]);S.sessions.sort((a,b)=>(a.start||0)-(b.start||0))}
+  S.ct[k]=d.t||0}
+function gRemoveMonth(k){S.sessions=S.sessions.filter(s=>monthKey(s.start)!==k)}
+let gPend=0;
+function gPush(keys){if(!G.user||G.st!=='ready'||G.ask)return;const{doc,setDoc,deleteDoc}=G.F,u=G.user.uid,cur=G.lastJ;
+  for(const k of keys){const ref=doc(G.fs,'users',u,COL,k),j=cur[k];
+    if(j&&j.length>950000){toast('Too much in one month to sync. It’s saved on this phone; download a backup.');continue}
+    gPend++;(j!=null?setDoc(ref,{t:S.ct[k]||Date.now(),j}):deleteDoc(ref)).then(()=>{gPend--},e=>{gPend--;if(e&&e.code==='permission-denied')toast('Your account didn’t allow that save. Has the database rule been updated?')})}}
+function gStore(){try{localStorage.setItem(LS,JSON.stringify({settings:S.settings,routine:S.routine,sessions:S.sessions,active:S.active,tab:S.tab,lastBackup:S.lastBackup||0,ct:S.ct}))}catch(e){}}
+function gSoft(){const a=document.activeElement;if(a&&a.closest&&a.closest('#main')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){G.needRender=true;return}S.ui={summary:S.ui.summary};render()}
+document.addEventListener('focusout',()=>{if(G.needRender){G.needRender=false;setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('#main')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))G.needRender=true;else render()},50)}});
+function gListen(){if(G.unsub)G.unsub();const{collection,onSnapshot}=G.F;
+  G.unsub=onSnapshot(collection(G.fs,'users',G.user.uid,COL),snap=>{let ch=false;
+    snap.docChanges().forEach(c=>{const k=c.doc.id;if(c.doc.metadata.hasPendingWrites)return;
+      if(c.type==='removed'){if(/^s-/.test(k)&&G.lastJ[k]!=null){gRemoveMonth(k);S.ct[k]=Date.now();ch=true}return}
+      const d=c.doc.data();if((d.t||0)>(S.ct[k]||0)){gApply(k,d);ch=true}});
+    if(ch){G.lastJ=gParts();gStore();gSoft()}},()=>{});
+}
+async function gRemote(){const{collection,getDocs}=G.F;const snap=await getDocs(collection(G.fs,'users',G.user.uid,COL));const r={};snap.forEach(d=>r[d.id]=d.data());return r}
+function gMerge(remote){const cur=gParts(),up=[];
+  for(const k of new Set([...Object.keys(remote),...Object.keys(cur),...Object.keys(S.ct)])){const rt=remote[k]?(remote[k].t||0):0,lt=S.ct[k]||0;
+    if(remote[k]&&rt>lt)gApply(k,remote[k]);
+    else if(lt>rt&&(cur[k]!=null||remote[k]))up.push(k)}
+  G.lastJ=gParts();gStore();if(up.length)gPush(up)}
+function gUploadAll(remote){const now=Date.now(),cur=gParts();for(const k of Object.keys(cur))S.ct[k]=now;
+  const ks=new Set([...Object.keys(cur),...Object.keys(remote||{}).filter(k=>/^s-/.test(k))]);for(const k of ks)if(cur[k]==null)S.ct[k]=now;
+  G.lastJ=cur;gStore();gPush([...ks])}
+async function gStart(){G.st='starting';render();
+  let remote;try{remote=await gRemote()}catch(e){G.st='ready';toast('Couldn’t reach your account. Using this phone’s copy for now');render();return}
+  G.st='ready';const linked=gLs(SYNCK)===G.user.uid,hasLocal=!!S.routine||S.sessions.length>0,hasRemote=Object.keys(remote).some(k=>k!=='settings'&&remote[k].j!=='null');
+  if(!hasRemote){if(hasLocal)gUploadAll(remote)}
+  else if(!hasLocal||linked||(remote.routine&&remote.routine.j===gParts().routine))gMerge(remote);
+  else G.ask=remote;
+  if(!G.ask){gLs(SYNCK,G.user.uid);gListen()}
+  const{doc,setDoc}=G.F;setDoc(doc(G.fs,'users',G.user.uid),{email:(G.user.email||'').toLowerCase(),t:Date.now()},{merge:true}).catch(()=>{});
+  render()}
+function gChoose(useRemote){const remote=G.ask;G.ask=null;if(!remote)return;
+  if(useRemote){S.routine=null;S.sessions=[];S.active=null;S.ct={};for(const k of Object.keys(remote))gApply(k,remote[k]);G.lastJ=gParts();gStore();S.tab='workout';S.ui={}}
+  else gUploadAll(remote);
+  gLs(SYNCK,G.user.uid);gListen();render();toast(useRemote?'Loaded your workouts from your account':'This phone’s workouts are now in your account')}
+async function gBoot(){if(!gPossible())return;G.on=true;G.st='loading';
+  try{const b='https://www.gstatic.com/firebasejs/'+FBV+'/';const[app,auth,fs]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
+    const a=app.initializeApp(FB_CONFIG);G.A=auth;G.F=fs;G.auth=auth.getAuth(a);G.fs=fs.getFirestore(a)}
+  catch(e){G.st='error';G.err='Couldn’t load sign-in. Check your internet connection and reopen the app.';render();return}
+  G.st='out';render();
+  G.A.onAuthStateChanged(G.auth,user=>{if(user&&G.user&&user.uid===G.user.uid)return;if(G.unsub){G.unsub();G.unsub=null}
+    G.user=user||null;G.ask=null;if(user)gStart();else{G.st='out';render()}})}
+const gAuthMsg=e=>({'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with that email. Tap Create account.','auth/email-already-in-use':'That email already has an account. Tap Sign in.','auth/weak-password':'Use a password with at least 6 characters.','auth/invalid-email':'That email doesn’t look right.','auth/missing-password':'Type a password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection.'}[e&&e.code]||'Something went wrong. Try again.');
+function acctBox(setup){if(!G.on)return'';
+  const msg=`<p class="small gmsg" role="status" style="margin:8px 0 0">${esc(G.msg||'')}</p>`;
+  if(G.st==='loading'||G.st==='starting')return `<section class="panel"><h2>Account</h2><p class="small mute">Connecting…</p></section>`;
+  if(G.st==='error')return `<section class="panel"><h2>Account</h2><p class="small mute">${esc(G.err)}</p></section>`;
+  if(G.ask)return `<section class="panel warnp"><h2>Which workouts do you want to keep?</h2><p class="small">Your account already has a routine and history, and this phone has different ones. Pick one; it replaces the other. Download a backup first if you’re unsure.</p>
+    <div class="row"><button class="btn dark" data-ga="useremote">Use my account’s</button><button class="btn" data-ga="uselocal">Use this phone’s</button><button class="btn" data-a="backup">Download backup first</button></div></section>`;
+  if(!G.user)return `<section class="panel"><h2>${setup?'Already use this app? Sign in':'Sign in to sync your devices'}</h2>
+    <p class="small mute">${setup?'Your routine and history load from your account. New here? Make an account so your workouts are on all your devices, or skip this and answer the questions below.':'Make a free account and your routine and workout history are on every phone or computer you sign in on. It’s the same account as the Training Program app.'}</p>
+    <form onsubmit="return false" style="max-width:420px"><label class="f">Email<input type="email" id="gem" autocomplete="username" inputmode="email" autocapitalize="off"></label>
+    <label class="f">Password<input type="password" id="gpw" autocomplete="current-password"></label>
+    <div class="row" style="margin-top:12px"><button class="btn dark" type="button" data-ga="signin">Sign in</button><button class="btn" type="button" data-ga="signup">Create account</button><button class="btn" type="button" data-ga="forgot">Forgot password?</button></div></form>${msg}</section>`;
+  return `<section class="panel"><h2>Your account</h2><p class="small">Signed in as <b>${esc(G.user.email)}</b>. Your routine and history sync to every device you sign in on.</p>
+    <div class="row"><button class="btn" data-ga="signout">Sign out</button></div>${msg}</section>`}
+function gMsg(t){G.msg=t;document.querySelectorAll('.gmsg').forEach(e=>e.textContent=t)}
+document.addEventListener('click',async ev=>{const t=ev.target.closest&&ev.target.closest('[data-ga]');if(!t||!G.on)return;ev.preventDefault();
+  const a=t.dataset.ga,A=G.A,em=()=>($('#gem')||{}).value?.trim()||'',pw=()=>($('#gpw')||{}).value||'';
+  try{
+    if(a==='signin'){if(!em()||!pw()){gMsg('Type your email and password.');return}gMsg('Signing in…');await A.signInWithEmailAndPassword(G.auth,em(),pw());G.msg='';return}
+    if(a==='signup'){if(!em()||!pw()){gMsg('Type an email and choose a password (6+ characters).');return}gMsg('Creating your account…');const r=await A.createUserWithEmailAndPassword(G.auth,em(),pw());G.msg='';A.sendEmailVerification(r.user).catch(()=>{});toast('Account created');return}
+    if(a==='forgot'){if(!em()){gMsg('Type your email above first, then tap Forgot password.');return}await A.sendPasswordResetEmail(G.auth,em());gMsg('Password reset email sent. Check your inbox (and spam).');return}
+    if(a==='signout'){saveNow();await A.signOut(G.auth);toast('Signed out. Your workouts stay on this device.');return}
+    if(a==='useremote'){gChoose(true);return}
+    if(a==='uselocal'){gChoose(false);return}
+  }catch(err){gMsg(/^auth\//.test(err&&err.code||'')?gAuthMsg(err):'Couldn’t reach the server. Check your connection.')}
+});
+
+render();gBoot();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-05b';
+var APP_VERSION='2026-12-05c';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
