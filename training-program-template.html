@@ -408,7 +408,7 @@ function card(r,i,B,D){
      <textarea data-k="note" rows="2" placeholder="Notes / cues">${esc(r.note||'')}</textarea>${bdEditor(r,B,false)}
      ${ruleEditor(r,D)}
      <div class="row">${i<D.rows.length-1&&!(ss&&D.rows[i+1].ss===r.ss)?`<button class="ghost" data-ss="${i}">${ss?'Add next to superset':'Superset with next'}</button>`:''}${ss?`<button class="ghost" data-ssx="${i}">Remove from superset</button>`:''}</div>
-     <div class="row"><button class="ghost" data-mv="-1" data-i="${i}">Move up</button><button class="ghost" data-mv="1" data-i="${i}">Move down</button>
+     <div class="row"><button class="ghost" data-mv="-1" data-i="${i}">Move up</button><button class="ghost" data-mv="1" data-i="${i}">Move down</button><button class="ghost" data-dupx="${i}">Duplicate</button>
      <button class="ghost" data-acc="${i}">${r.acc?'Make main lift':'Make accessory'}</button><span class="sp"></span><button class="ghost danger" data-del="${i}">Delete</button></div></div>`:
      (r.note?`<p class="note">${esc(r.note)}</p>`:'');
   return `<div class="card ${r.done?'is-done':''}${ss?' ssg'+(ss.pos<ss.n?' ssmid':''):''}" ${c} data-id="${esc(r.id)}">
@@ -951,6 +951,8 @@ document.addEventListener('click',e=>{
     touch('b'+ui.bi);render();toast(`Copied to ${n} day${n===1?'':'s'}`);return}
   if(t.hasAttribute('data-done')){const id=t.closest('.card').dataset.id,r=D().rows.find(x=>x.id===id);r.done=!r.done;if(r.done)r.sd=setCount(setsOf(r,blk(ui.bi)));else if(r.sd>=setCount(setsOf(r,blk(ui.bi))))r.sd=0;touch('b'+ui.bi);refresh();updDayTabs();
     t.setAttribute('aria-pressed',r.done);t.closest('.card').classList.toggle('is-done',r.done);return}
+  if(t.dataset.dupx!=null){const rows=D().rows,i=+t.dataset.dupx,c=stripLogs(clone(rows[i]));c.id=nid();delete c.ss;rows.splice(i+1,0,c);touch('b'+ui.bi);render();
+    toast(`${rows[i].name} duplicated below`);return}
   if(t.dataset.mv){const rows=D().rows,i=+t.dataset.i,j=i+ +t.dataset.mv;if(j<0||j>=rows.length)return;[rows[i],rows[j]]=[rows[j],rows[i]];touch('b'+ui.bi);render();return}
   if(t.dataset.acc!=null){const r=D().rows[+t.dataset.acc];r.acc=!r.acc;const rows=D().rows;rows.sort((a,b)=>(a.acc?1:0)-(b.acc?1:0));touch('b'+ui.bi);render();return}
   if(t.dataset.del!=null){if(armed!==t.dataset.del){armed=t.dataset.del;t.textContent='Tap again to delete';return}
