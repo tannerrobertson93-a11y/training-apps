@@ -486,7 +486,7 @@ function renderTrain(){
     <div class="tg">${LIFTS.map(([k,n,c])=>`<div style="--c:var(${c})"><small style="color:inherit;opacity:.7">${n}</small><b>${fmt(T[k])}</b></div>`).join('')}
     <div style="--c:#fff"><small style="color:inherit;opacity:.7">Total</small><b>${fmt(T.squat+T.bench+T.deadlift)}</b></div></div></div>`}
   else{let html='',acc=null;D.rows.forEach((r,i)=>{if(r.acc!==acc){acc=r.acc;html+=`<div class="grp">${acc?'Accessories':'Main work'}</div>`}html+=card(r,i,B,D)});
-    body=(ui.edit?bdGlobal(D):'')+(html||'<p class="empty">No exercises yet.</p>')+(ui.edit?`<div class="adds"><button class="ghost" data-add="main">+ Main lift</button><button class="ghost" data-add="acc">+ Accessory</button>${ui.wi<B.weeks.length-1?`<button class="ghost" id="cpday">Copy this day to later weeks</button>`:''}</div>${cpBox(W)}`:'')}
+    body=(ui.edit?bdGlobal(D):'')+(html||'<p class="empty">No exercises yet.</p>')+(ui.edit?`<div class="adds"><button class="ghost" data-add="main">+ Main lift</button><button class="ghost" data-add="acc">+ Accessory</button>${ui.wi<B.weeks.length-1?`<button class="ghost" id="cpday">Copy this day to later weeks</button><label class="cpchk" style="margin:0"><input type="checkbox" id="cpkeep2" checked> Keep the RPEs already in those weeks</label>`:''}</div>${cpBox(W)}`:'')}
   $('#main').innerHTML=`<div class="sel"><div class="chips" id="bch">${bchips}</div><div class="chips">${wchips}</div><div class="days">${days}</div></div>
    <div class="tm">${LIFTS.map(([k,n,c])=>`<label style="--c:var(${c})"><span>${n} <span class="lg">training max</span><span class="sm">TM</span></span><input inputmode="decimal" data-tm="${k}" value="${esc(B.tm[k])}"></label>`).join('')}</div>
    <div class="dayhead"><h2 style="margin:0">${esc(D.name)}${D.dow!=null?' · '+DOWS[D.dow]:''}</h2><span class="meta">${esc(B.name)} · Week ${ui.wi+1}</span><span class="sp"></span>
@@ -514,11 +514,15 @@ function speedBlock(r){
 function ssInfo(D,r){if(!r.ss)return null;const m=D.rows.filter(x=>x.ss===r.ss);if(m.length<2)return null;
   const ids=[];D.rows.forEach(x=>{if(x.ss&&!ids.includes(x.ss)&&D.rows.filter(y=>y.ss===x.ss).length>1)ids.push(x.ss)});
   const L='ABCDEFGHIJ'[ids.indexOf(r.ss)]||'S',pos=m.indexOf(r)+1;return{L,pos,n:m.length,m}}
+// keeps the RPEs already on the day being copied over: main squat/bench/deadlift rows pair up in order within each lift (so a renamed lift still lines up), other exercises pair up in order
+function keepCompRpe(old,rows){const grp=x=>!x.acc&&liftOf(x.name)?'m:'+liftOf(x.name):'acc',seen={};
+  for(const r of rows){const g=grp(r),j=seen[g]||0;seen[g]=j+1;const m=old.filter(x=>grp(x)===g)[j];if(m)r.rpe=m.rpe}return rows}
 function cpBox(W){if(W.days.length<2)return'';const DW=typeof DOWS!=='undefined'?DOWS:null;
   return `<section class="panel cpbox"><h3>Copy this day to another day</h3><p class="vtip">For a session you repeat in the week. Logs aren’t copied; targets recalculate on the new day.</p>
    <div class="fgrid"><label class="vl">Copy to<select id="cpto">${W.days.map((d,i)=>i===ui.di?'':`<option value="${i}">${esc(d.name)}${DW&&d.dow!=null?' · '+DW[d.dow]:''}</option>`).join('')}</select></label>
    <label class="vl">Its current exercises<select id="cpmode"><option value="replace">Replace them</option><option value="add">Keep them and add these after</option></select></label></div>
    <label class="cpchk"><input type="checkbox" id="cplater"> Also do this in the later weeks of this block</label>
+   <label class="cpchk"><input type="checkbox" id="cpkeep" checked> Keep the RPEs already set on the days you copy to (everything else copies)</label>
    <div class="row" style="margin-top:8px"><button class="solid" id="cpgo">Copy day</button></div></section>`}
 function drawWu(){const e=$('#wulist');if(e)e.innerHTML=wuHTML(ui.wuW,ui.wuR||'3',ui.wuLift||'squat','calc');const p=$('#wupanel');if(p){const q=p.querySelector('.wus');if(q)q.outerHTML=wuSettings()}}
 function bdEditor(r,B,showPct){
@@ -754,7 +758,7 @@ function renderData(){
 const PRIOR={squat:{mvt:.30,k:.075},bench:{mvt:.17,k:.06},deadlift:{mvt:.20,k:.065}};
 const VARS={comp:'competition',pause:'paused',tempo:'tempo',other:'variations'};
 const LNAME=l=>(LIFTS.find(x=>x[0]===l)||LIFTS[0])[1];
-function variantOf(n){n=String(n).toLowerCase();return /pause/.test(n)?'pause':/tempo|ttk/.test(n)?'tempo':/larsen|ssb|hatfield|close grip|rdl|deficit|pin|block/.test(n)?'other':'comp'}
+function variantOf(n){n=String(n).toLowerCase();return /pause/.test(n)?'pause':/tempo|ttk/.test(n)?'tempo':/larsen|ssb|hatfield|close grip|rdl|deficit|pin|block|high bar|highbar|front squat|safety bar|spoto|romanian|stiff/.test(n)?'other':'comp'}
 const vbt=()=>U.vbt||(U.vbt=[]);
 const VIEWS={side:'Side',angle:'Angled',front:'Front'};
 const VHELP={side:'Camera side-on, level with the bar. Best for both speed and bar path.',
@@ -1096,10 +1100,10 @@ document.addEventListener('click',e=>{
   if(t.dataset.ss!=null){const rows=D().rows,i=+t.dataset.ss,a=rows[i],b=rows[i+1];if(!a||!b)return;const g=a.ss||b.ss||nid();
     if(b.ss&&b.ss!==g)rows.forEach(x=>{if(x.ss===b.ss)x.ss=g});a.ss=g;b.ss=g;touch('b'+ui.bi);render();const n=rows.filter(x=>x.ss===g).length;toast(n>2?`Superset now has ${n} exercises`:'Superset made');return}
   if(t.dataset.ssx!=null){const rows=D().rows,a=rows[+t.dataset.ssx],g=a.ss;delete a.ss;const rest=rows.filter(x=>x.ss===g);if(rest.length<2)rest.forEach(x=>delete x.ss);touch('b'+ui.bi);render();return}
-  if(t.id==='cpgo'){const to=+$('#cpto').value,mode=$('#cpmode').value,later=$('#cplater').checked,B=own(ui.bi);
+  if(t.id==='cpgo'){const to=+$('#cpto').value,mode=$('#cpmode').value,later=$('#cplater').checked,keep=$('#cpkeep').checked,B=own(ui.bi);
     const tgt=B.weeks[ui.wi].days[to];if(mode==='replace'&&tgt&&tgt.rows.length&&armed!=='cpgo'){armed='cpgo';t.textContent=`Tap again: replaces ${tgt.rows.length} exercise${tgt.rows.length===1?'':'s'}`;return}armed=null;
     let n=0;for(let w=ui.wi;w<(later?B.weeks.length:ui.wi+1);w++){const src=B.weeks[w].days[ui.di],dst=B.weeks[w].days[to];if(!src||!dst)continue;
-      const rows=cloneDays([src])[0].rows;dst.rows=mode==='replace'?rows:dst.rows.concat(rows);n++}
+      const rows=cloneDays([src])[0].rows;dst.rows=mode==='replace'?(keep?keepCompRpe(dst.rows,rows):rows):dst.rows.concat(rows);n++}
     touch('b'+ui.bi);render();toast(`Copied to ${n} day${n===1?'':'s'}`);return}
   if(t.hasAttribute('data-done')){const id=t.closest('.card').dataset.id,r=D().rows.find(x=>x.id===id);r.done=!r.done;if(r.done)r.sd=setCount(setsOf(r,blk(ui.bi)));else if(r.sd>=setCount(setsOf(r,blk(ui.bi))))r.sd=0;touch('b'+ui.bi);refresh();updDayTabs();
     t.setAttribute('aria-pressed',r.done);t.closest('.card').classList.toggle('is-done',r.done);return}
@@ -1144,8 +1148,9 @@ document.addEventListener('click',e=>{
     for(const w of B.weeks)w.days.splice(j,1);touch('b'+bi);render();toast('Day removed from every week');return}
   if(t.id==='cpday'){if(armed!=='cpday'){armed='cpday';t.textContent='Tap again: replaces this day in later weeks';return}armed=null;
     const B=own(ui.bi),src=B.weeks[ui.wi].days[ui.di];let n=0;
-    for(let w=ui.wi+1;w<B.weeks.length;w++){const dst=B.weeks[w].days[ui.di];if(!dst)continue;dst.rows=cloneDays([src])[0].rows;n++}
-    touch('b'+ui.bi);render();toast(`Copied to ${n} later week${n===1?'':'s'}. Adjust RPE or reps there`);return}
+    const keep=($('#cpkeep2')||{checked:true}).checked;
+    for(let w=ui.wi+1;w<B.weeks.length;w++){const dst=B.weeks[w].days[ui.di];if(!dst)continue;const rows=cloneDays([src])[0].rows;dst.rows=keep?keepCompRpe(dst.rows,rows):rows;n++}
+    touch('b'+ui.bi);render();toast(`Copied to ${n} later week${n===1?'':'s'}${keep?'. RPEs kept':'. Adjust RPE or reps there'}`);return}
 });
 document.addEventListener('input',e=>{
   const t=e.target;
@@ -1358,7 +1363,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.c
   booted=true;header();render();cloudBoot();
 })();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-05k';
+var APP_VERSION='2026-12-06c';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
