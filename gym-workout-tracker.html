@@ -124,7 +124,7 @@ textarea.bk{width:100%;min-height:110px;border:1px solid var(--line);background:
 .filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .empty{color:var(--mute);padding:10px 0}
 .warnp{border-left:6px solid var(--warn)}
-.coachbar{position:sticky;top:0;z-index:30;background:#c2410c;color:#fff;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:8px max(4vw,12px);font-size:15px}
+.coachbar{position:sticky;top:0;z-index:15;background:#c2410c;color:#fff;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:8px max(4vw,12px);font-size:15px}
 .coachbar button{border:0;background:#fff;color:#7c2d12;border-radius:8px;padding:8px 12px;min-height:40px;font-weight:700}
 .clist{list-style:none;padding:0;margin:8px 0}.clist li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 
@@ -887,7 +887,7 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest&&ev.targe
 
 render();gBoot();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-28b';
+var APP_VERSION='2026-12-28c';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
