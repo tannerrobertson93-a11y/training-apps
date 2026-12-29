@@ -104,6 +104,14 @@ tr.done .tick{background:var(--ok);border-color:var(--ok);color:#fff}
 .fig{position:relative;height:220px;margin-top:8px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
 .prs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .rbtns{display:flex;gap:6px;flex-shrink:0;align-items:center}
+.sheetw{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;margin-top:4px}
+.sheet{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100%}
+.sheet th,.sheet td{padding:7px 10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:top;white-space:nowrap;text-align:left}
+.sheet thead th{background:var(--bg);color:var(--mute);font-weight:600;font-size:13px;position:sticky;top:0}
+.sheet tbody th{position:sticky;left:0;background:var(--card);z-index:1;min-width:130px;max-width:170px;white-space:normal;font-weight:600}
+.sheet thead th:first-child{position:sticky;left:0;z-index:2}.sheet tr:last-child>*{border-bottom:0}.sheet tr>*:last-child{border-right:0}
+.sheet td div{font-variant-numeric:tabular-nums;line-height:1.45}.sheet small{display:block;font-weight:400;font-size:12px;color:var(--mute)}.sheet small.up{color:var(--go)}
+.xlink{border:0;background:none;padding:0;font:inherit;color:var(--ink);text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.xlink:disabled{text-decoration:none;opacity:.8}
 .setchip{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 8px;margin:2px 4px 2px 0;white-space:nowrap;font-size:14px}.setchip b{font-size:15px}
 .finbot{margin:4px 0 18px;min-height:52px;font-size:17px}.bywk .spk{flex-shrink:0;margin-left:8px}.bywk .up{color:var(--go)}.bywk button:disabled{opacity:.6}
 .pw{border-top:1px solid var(--line);padding:4px 0}.pw summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:10px 0;min-height:44px}.pw summary::-webkit-details-marker{display:none}
@@ -604,15 +612,21 @@ function spark(pts){if(pts.length<2)return'';const W=120,H=34,ys=pts.map(p=>p.y)
   return `<svg class="spk" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><polyline fill="none" stroke="var(--go)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${P.map(p=>p.join(',')).join(' ')}"/><circle cx="${P[P.length-1][0]}" cy="${P[P.length-1][1]}" r="3.5" fill="var(--go)"/></svg>`}
 function byWorkoutHTML(){const R=S.routine;if(!R||!R.days.length)return'';const ds=doneSessions();
   const sel=S.ui.pday!=null&&S.ui.pday<R.days.length?S.ui.pday:0,D=R.days[sel],mine=ds.filter(s=>s.dayId===D.id||s.dayName===D.name);
+  const key=n=>String(n).trim().toLowerCase(),names=[],seen=new Set(),add=(n,t)=>{const k=key(n);if(!seen.has(k)){seen.add(k);names.push({name:n,type:t})}};
+  D.ex.forEach(x=>add(x.name,x.type));mine.forEach(s=>s.entries.forEach(e=>{if(e.sets.some(z=>z.done))add(e.name,e.type)}));
+  const cell=(t,z)=>t==='wr'?`${fmt(num(z.w))||'—'} × ${esc(z.r||'—')}`:t==='reps'?`${esc(z.r)} reps`:t==='time'?`${esc(z.t)}s`:`${fmt(num(z.d))} ${DU()}${num(z.t)?' / '+fmt(num(z.t))+'m':''}`;
   const unitOf=t=>t==='wr'?' '+U():t==='reps'?' reps':t==='time'?'s':' '+DU();
-  return `<section class="panel"><h3>By workout</h3><p class="small mute">Pick a workout to see how each of its exercises has gone. Tap an exercise for its full chart and history.</p>
+  const rows=names.map(x=>{const pts=exSeries(x.name,x.type),f=pts[0],l=pts[pts.length-1],ch=pts.length>1?l.y-f.y:0;
+    const chTxt=pts.length>1?`${ch>0?'+':ch<0?'−':'±'}${fmt(Math.round(Math.abs(ch)*10)/10)}${unitOf(x.type)}`:'';
+    return `<tr><th scope="row"><button class="xlink" data-a="exd" data-n="${esc(x.name)}" ${pts.length?'':'disabled'}>${esc(x.name)}</button>${chTxt?`<small class="${ch>0?'up':ch<0?'down':''}">${chTxt} since ${new Date(f.x).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small>`:''}</th>
+     ${mine.map(s=>{const e=s.entries.find(y=>key(y.name)===key(x.name)),d=e?e.sets.filter(z=>z.done):[];return `<td>${d.length?d.map(z=>`<div>${cell(e.type,z)}</div>`).join(''):'<span class="mute">—</span>'}</td>`}).join('')}</tr>`}).join('');
+  return `<section class="panel"><h3>By workout</h3><p class="small mute">Every set you did, workout by workout, newest on the right. Tap an exercise name for its chart.</p>
    <div class="chips" style="margin-top:8px">${R.days.map((d,i)=>`<button data-a="pday" data-i="${i}" aria-pressed="${i===sel}">${esc(d.name)}</button>`).join('')}</div>
-   <p class="small" style="margin:10px 0 0"><b>${esc(D.name)}</b>: done ${mine.length} time${mine.length===1?'':'s'}${mine.length?` · last ${dfmt(mine[mine.length-1].start)}`:''}</p>
-   <ul class="exl bywk">${D.ex.map(x=>{const pts=exSeries(x.name,x.type),f=pts[0],l=pts[pts.length-1],lab=x.type==='wr'?'Est. max':'Best';
-     const bs=x.type==='wr'?bestSet(x.name):null,ch=pts.length>1?l.y-f.y:0,chTxt=pts.length>1?`${ch>0?'+':ch<0?'−':'±'}${fmt(Math.round(Math.abs(ch)*10)/10)}${unitOf(x.type)} since ${dfmt(f.x)}`:pts.length?'Logged once so far':'Not logged yet';
-     return `<li><button data-a="exd" data-n="${esc(x.name)}" ${pts.length?'':'disabled'}><span class="t"><b>${esc(x.name)}</b><small>${pts.length?(x.type==='wr'?`Heaviest ${wxr(bs.w,bs.r)} · `:`${lab} ${fmt(Math.round(l.y))}${unitOf(x.type)} · `):''}<span class="${ch>0?'up':ch<0?'down':''}">${chTxt}</span></small></span>${spark(pts)}</button></li>`}).join('')||'<li class="empty">No exercises in this workout.</li>'}</ul></section>`}
+   <p class="small" style="margin:10px 0 6px"><b>${esc(D.name)}</b>: done ${mine.length} time${mine.length===1?'':'s'}${mine.length?` · last ${dfmt(mine[mine.length-1].start)}`:''}</p>
+   ${mine.length?`<div class="sheetw"><table class="sheet"><thead><tr><th scope="col">Exercise</th>${mine.map(s=>`<th scope="col">${new Date(s.start).toLocaleDateString(undefined,{weekday:'short'})}<br>${new Date(s.start).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="empty">Do this workout once and your sets will show up here.</p>'}</section>`}
 function renderProgress(){
   if(S.ui.ex)return renderExDetail(S.ui.ex);
+  setTimeout(()=>document.querySelectorAll('.sheetw').forEach(w=>w.scrollLeft=w.scrollWidth),0);
   const ds=doneSessions(),now=weekKey(Date.now()),weeks=Array.from({length:10},(_,i)=>now-(9-i)*7*864e5),counts=weeks.map(w=>ds.filter(s=>weekKey(s.start)===w).length),mx=Math.max(1,...counts);
   const list=exStats(),q=(S.ui.q||'').toLowerCase();
   $('#main').innerHTML=`<section class="panel"><h2>Progress</h2><div class="tiles"><div class="tile"><small>Workouts</small><b>${ds.length}</b></div><div class="tile"><small>This week</small><b>${counts[9]}</b></div><div class="tile"><small>Week streak</small><b>${streak()}</b></div></div>
@@ -922,7 +936,7 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest&&ev.targe
 
 render();gBoot();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-29b';
+var APP_VERSION='2026-12-29c';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
