@@ -679,9 +679,15 @@ function drawChart(){const svg=$('#chart');if(!svg)return;const draw=()=>{const 
   if(chartRO)chartRO.disconnect();chartRO=new ResizeObserver(draw);chartRO.observe(svg);draw()}
 
 /* ---------- more tab ---------- */
+/* ---------- option: full keyboard in number boxes ---------- */
+const KBK='gym-fullkb';let fullKb=true;try{fullKb=localStorage.getItem(KBK)!=='0'}catch(e){}
+function applyKb(){document.querySelectorAll('input[inputmode=decimal],input[inputmode=numeric],input[data-im]').forEach(i=>{if(!i.dataset.im)i.dataset.im=i.getAttribute('inputmode');i.setAttribute('inputmode',fullKb?'text':i.dataset.im)})}
+new MutationObserver(()=>{if(fullKb)applyKb()}).observe(document.documentElement,{childList:true,subtree:true});if(fullKb)applyKb();
+function kbBox(){return `<section class="panel"><h2>Keyboard</h2><label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" data-fullkb ${fullKb?'checked':''} style="width:22px;height:22px"> Use the full keyboard in number boxes</label><p class="small mute">On (the default) lets you type commas, dashes, &amp; and other symbols in the weight, reps and time boxes. Off shows your phone’s number pad.</p></section>`}
+document.addEventListener('change',e=>{const t=e.target;if(!t.matches||!t.matches('[data-fullkb]'))return;fullKb=t.checked;try{localStorage.setItem(KBK,fullKb?'1':'0')}catch(_){}applyKb();toast(fullKb?'Full keyboard on':'Number pad on')});
 function renderMore(){
   const st=S.settings;
-  $('#main').innerHTML=acctBox()+`<section class="panel"><h2>Settings</h2>
+  $('#main').innerHTML=acctBox()+kbBox()+`<section class="panel"><h2>Settings</h2>
    <div class="grid2"><label class="f">Units<select data-set="unit"><option value="kg">Kilograms</option><option value="lb" ${st.unit==='lb'?'selected':''}>Pounds</option></select></label>
    <label class="f">Rest timer<select data-set="auto"><option value="1">Start automatically after each set</option><option value="0" ${st.auto?'':'selected'}>Off</option></select></label>
    <label class="f">Timer sound and buzz<select data-set="sound"><option value="1">On</option><option value="0" ${st.sound?'':'selected'}>Off</option></select></label></div>
@@ -936,7 +942,7 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest&&ev.targe
 
 render();gBoot();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-29c';
+var APP_VERSION='2026-12-30b';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
