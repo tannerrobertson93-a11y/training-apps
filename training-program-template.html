@@ -463,6 +463,11 @@ function sugg(r,bi){
   if(e&&pc)return{w:mround(e*pc),p,tr};
   if(String(p.reps).trim()===String(r.reps).trim())return{w:num(p.wt),p,same:true};return null}
 function effW(r,B,dep=0){const n=num(r.wt);if(n!=null)return n;const c=calcOf(r,B,dep);if(c)return c;const sg=sugg(r,bIndex(B));if(sg&&sg.w)return sg.w;const[g0,g1]=rangeOf(r,B,dep);return g0&&g1?mround((g0+g1)/2):(g0||g1||null)}
+// lets two exercises on a day share one total number of sets: this one gets what's left after the other
+function shareEditor(r,D){const others=D.rows.map((x,j)=>({x,j})).filter(o=>o.x.id!==r.id),S=r.setsRule;
+  return `<div class="shr"><div class="row"><label class="vl" style="flex:2;min-width:180px">Share a set total with<select data-shr><option value="">No one (normal sets)</option>${others.map(o=>`<option value="${esc(o.x.id)}" ${S&&S.ref===o.x.id?'selected':''}>${o.j+1}. ${esc(o.x.name)}${(()=>{const ro=roleOf(o.x,blk(ui.bi));return ro?' ('+ROLES[ro]+')':''})()}</option>`).join('')}</select></label>
+   <label class="vl" style="flex:1;min-width:90px">Total sets<input data-shrt inputmode="numeric" value="${S?esc(S.total):''}" ${S?'':'disabled'} placeholder="e.g. 5"></label></div>
+   ${S?`<p class="vtip" style="margin:4px 0 0">This exercise gets whatever is left of ${esc(S.total)} sets after the other one. Change the other exercise’s sets and this one adjusts.</p>`:''}</div>`}
 function setsOf(r,B){if(r.setsRule){const x=findRow(B,r.setsRule.ref),n=num(x&&x.sets);return n!=null?String(Math.max(0,r.setsRule.total-n)):r.sets||''}return r.sets}
 function setCount(v){v=String(v??'').trim();let m=v.match(/^(\d+)$/);if(m)return Math.min(12,+m[1]);m=v.match(/^(\d+)\s*-\s*(\d+)$/);return m?Math.min(12,+m[2]):0}
 // a set counts as logged once it's ticked, a set is tapped, or its RPE is typed in
@@ -598,6 +603,7 @@ function card(r,i,B,D){
      <label class="vl" style="margin-top:4px">Set type<select data-role>${(()=>{const au=roleAuto(r,B);return `<option value="" ${!r.role?'selected':''}>Automatic${au?' ('+ROLES[au]+')':' (none)'}</option>`+Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${r.role===k?'selected':''}>${v}</option>`).join('')+`<option value="none" ${r.role==='none'?'selected':''}>No label</option>`})()}</select></label>
      <textarea data-k="note" rows="2" placeholder="Notes / cues">${esc(r.note||'')}</textarea>${bdEditor(r,B,false)}
      ${ruleEditor(r,D)}
+     ${shareEditor(r,D)}
      <div class="row">${i<D.rows.length-1&&!(ss&&D.rows[i+1].ss===r.ss)?`<button class="ghost" data-ss="${i}">${ss?'Add next to superset':'Superset with next'}</button>`:''}${ss?`<button class="ghost" data-ssx="${i}">Remove from superset</button>`:''}</div>
      <div class="row"><button class="ghost" data-mv="-1" data-i="${i}">Move up</button><button class="ghost" data-mv="1" data-i="${i}">Move down</button><button class="ghost" data-dupx="${i}">Duplicate</button>
      <button class="ghost" data-acc="${i}">${r.acc?'Make main lift':'Make accessory'}</button><span class="sp"></span><button class="ghost danger" data-del="${i}">Delete</button></div></div>`:
@@ -1218,6 +1224,9 @@ document.addEventListener('input',e=>{
     if(k==='mode'){if(t.value)R.mode=t.value;else delete R.mode;touch('b'+ui.bi);render();return}
     const v=num(t.value);if(k==='rpe'){if(v>=5&&v<=10){R.rpe=v;touch('b'+ui.bi);refresh()}return}
     if(k==='pct'&&v>0&&v<=150){R.f=v/100;touch('b'+ui.bi);refresh()}return}
+  if(t.hasAttribute&&(t.hasAttribute('data-shr')||t.hasAttribute('data-shrt'))){const card=t.closest('.card'),Dw=own(ui.bi).weeks[ui.wi].days[ui.di],r=Dw.rows.find(x=>x.id===card.dataset.id);if(!r)return;
+    if(t.hasAttribute('data-shr')){if(!t.value){if(r.setsRule)r.sets=setsOf(r,blk(ui.bi));delete r.setsRule}else{const o=Dw.rows.find(x=>x.id===t.value),tot=num(card.querySelector('[data-shrt]').value)??((num(o&&o.sets)||0)+(num(r.sets)||0));r.setsRule={ref:t.value,total:tot}}touch('b'+ui.bi);render();return}
+    const v=num(t.value);if(r.setsRule&&v!=null){r.setsRule.total=v;touch('b'+ui.bi);refresh()}return}
   if(t.hasAttribute&&t.hasAttribute('data-role')){const card=t.closest('.card'),r=own(ui.bi).weeks[ui.wi].days[ui.di].rows.find(x=>x.id===card.dataset.id);if(!r)return;
     if(t.value)r.role=t.value;else delete r.role;touch('b'+ui.bi);render();return}
   if(t.dataset.k){const card=t.closest('.card'),r=own(ui.bi).weeks[ui.wi].days[ui.di].rows.find(x=>x.id===card.dataset.id);if(!r)return;
@@ -1411,7 +1420,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.c
   booted=true;try{if(U.meta)fillLoggedW()}catch(e){}header();render();cloudBoot();
 })();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2027-01-01a';
+var APP_VERSION='2027-01-01b';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
