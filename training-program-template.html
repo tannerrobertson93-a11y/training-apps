@@ -458,6 +458,7 @@ function prevMatch(bi,r){
   const pick=D=>{if(!D)return null;const m=D.rows.filter(x=>key(x)===key(r));return m[occ]&&num(m[occ].wt)?m[occ]:null};
   let m=pick(PW.days[L.d]);if(!m)for(const D of PW.days){m=pick(D);if(m)break}return m}
 function sugg(r,bi){
+  return null; // suggestions from previous weeks are switched off: targets come from the RPE chart range (97%–103%)
   const p=prevMatch(bi,r);if(!p)return null;const e=e1rm(p),tr=rpeOf(r.rpe),pc=pct(tr,r.reps);
   if(e&&pc)return{w:mround(e*pc),p,tr};
   if(String(p.reps).trim()===String(r.reps).trim())return{w:num(p.wt),p,same:true};return null}
@@ -628,7 +629,7 @@ function refresh(){
     el.querySelector('[data-o=t]').textContent=t?(t+(g0||g1?' '+unit():'')):'';
     el.querySelector('[data-o=l]').textContent=t?l:(r.rpe||r.reps?'':'');
     const ew=effW(r,B),wInput=el.querySelector('[data-k=wt]');wInput.placeholder=ew?fmt(ew):'';const sugW=num(r.wt)==null&&!!ew;
-    if(document.activeElement!==wInput&&num(r.wt)==null)wInput.value=ew?fmt(ew):'';wInput.classList.toggle('sugv',sugW);const wsE=el.querySelector('[data-o=ws]');if(wsE)wsE.textContent=sugW?' · suggested':'';
+    if(document.activeElement!==wInput&&num(r.wt)==null)wInput.value=ew?fmt(ew):'';wInput.classList.toggle('sugv',sugW);const wsE=el.querySelector('[data-o=ws]');if(wsE)wsE.textContent=sugW?' · target':'';
     const sE=el.querySelector('[data-o=sets]'),nS=setCount(setsOf(r,B)),sd=Math.min(r.sd||0,nS);
     const sKey=nS+':'+sd;if(sE.dataset.k!==sKey){sE.dataset.k=sKey;sE.innerHTML=nS>=2?`<span class="slab">${sd>=nS?'All sets done':`Set ${sd+1} of ${nS}`}</span><div class="sbub">${range(nS).map(i=>`<button data-set="${i+1}" class="${i<sd?'on':i===sd?'next':''}" aria-pressed="${i<sd}" aria-label="Set ${i+1}">${i+1}</button>`).join('')}</div>`:''}
     const wuE=el.querySelector('[data-o=wu]');if(wuE){const tw=num(r.wt)??effW(r,B),k=r.id+':'+tw+':'+r.reps+':'+JSON.stringify(wuS());if(wuE.dataset.k!==k){wuE.dataset.k=k;wuE.innerHTML=wuHTML(tw,r.reps,liftOf(r.name),r.id)}}
@@ -1410,7 +1411,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.c
   booted=true;try{if(U.meta)fillLoggedW()}catch(e){}header();render();cloudBoot();
 })();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2026-12-30b';
+var APP_VERSION='2027-01-01a';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
