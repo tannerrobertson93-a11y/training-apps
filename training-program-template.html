@@ -15,7 +15,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#f3f3f1,#0d0e10);--card:light-dark(#fff,#17191c);--ink:light-dark(#111214,#eeeeea);--mute:light-dark(#62656b,#9a9da3);
 --line:light-dark(#dedfdc,#2a2d31);--soft:light-dark(#ececea,#202327);--iron:light-dark(#111214,#eeeeea);--on-iron:light-dark(#fff,#111214);
---sq:#d7261e;--bp:#1f5fd6;--dl:#e8b400;--ok:light-dark(#11804a,#3cc07a)}
+--sq:#d7261e;--bp:#1E9E4A;--dl:#e8b400;--ok:light-dark(#11804a,#3cc07a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
@@ -1420,7 +1420,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.c
   booted=true;try{if(U.meta)fillLoggedW()}catch(e){}header();render();cloudBoot();
 })();
 /* ---------- update check (only when hosted on its own website, e.g. GitHub Pages) ---------- */
-var APP_VERSION='2027-01-01b';
+var APP_VERSION='2027-01-01c';
 function updStandalone(){return typeof location!=='undefined'&&typeof fetch==='function'&&!window.claude&&/^https?:$/.test(location.protocol)}
 function updGo(v){const url=location.pathname+'?v='+encodeURIComponent(v||Date.now());document.querySelectorAll('[data-updgo]').forEach(b=>b.textContent='Updating…');setTimeout(()=>location.replace(url),400)}
 function updBar(v){if(document.querySelector('.updbar'))return;const d=document.createElement('div');d.className='updbar';d.setAttribute('role','status');
