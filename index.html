@@ -52,5 +52,9 @@ a.door span{color:#cfcfcc;font-size:clamp(12.5px,2.9vw,17px)}
   </nav>
 </main>
 <p class="foot">Sign in inside any app to keep your training on all your devices.</p>
+<script>
+// always open the newest copy of each app (skips the browser's saved old copy)
+document.querySelectorAll('a.door').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();location.href=a.getAttribute('href')+'?t='+Date.now()}));
+</script>
 </body>
 </html>
